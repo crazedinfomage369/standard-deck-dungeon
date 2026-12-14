@@ -2721,6 +2721,29 @@ function syncAudioButtons() {
   });
 }
 
+function isFullscreenActive() {
+  return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+function syncFullscreenButtons() {
+  const label = isFullscreenActive() ? "Exit Fullscreen" : "Fullscreen";
+  ["btn-fs", "btn-lobby-fs"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = label;
+  });
+}
+
+function toggleFullscreen() {
+  const docEl = document.documentElement;
+  if (!isFullscreenActive()) {
+    const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+    if (req) Promise.resolve(req.call(docEl)).catch(() => {});
+  } else {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+  }
+}
+
 function initLobbyUI() {
   const select = document.getElementById("goal-preset-select");
   for (const [code, goals] of Object.entries(GOAL_PRESETS)) {
@@ -2811,6 +2834,12 @@ function initLobbyUI() {
   ["btn-bgm", "btn-lobby-bgm"].forEach(id => {
     document.getElementById(id).onclick = () => { AudioEngine.toggleBgm(); syncAudioButtons(); };
   });
+  ["btn-fs", "btn-lobby-fs"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = toggleFullscreen;
+  });
+  document.addEventListener("fullscreenchange", syncFullscreenButtons);
+  document.addEventListener("webkitfullscreenchange", syncFullscreenButtons);
 
   // Reference modal
   const refOverlay = document.getElementById("ref-overlay");
@@ -2835,3 +2864,4 @@ preloadAllArt().then(() => {
 initLobbyUI();
 updateLobbyVisibility();
 syncAudioButtons();
+syncFullscreenButtons();
