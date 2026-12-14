@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Standard Deck Dungeon</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=EB+Garamond:ital,wght@0,500;0,700;1,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <!-- LOBBY SCREEN -->
+  <div id="lobby-screen" class="screen active">
+    <div class="lobby-card">
+      <div class="lobby-top-controls">
+        <button id="btn-lobby-sfx" class="btn small">SFX: ON</button>
+        <button id="btn-lobby-bgm" class="btn small">BGM: OFF</button>
+      </div>
+
+      <div class="lobby-header">
+        <span class="badge">OSR ROGUELIKE CARD CRAWLER</span>
+        <h1>STANDARD DECK DUNGEON</h1>
+        <p class="subtitle">Official V1.0 Rules • 52-Card Dungeon • Solo / Co-op PvE / Competitive PvP</p>
+      </div>
+
+      <div class="lobby-section">
+        <label>Game Mode</label>
+        <div class="mode-grid">
+          <button class="mode-btn active" data-mode="solo">
+            <strong>SOLO</strong>
+            <span>1 Player • Hearts (♥)</span>
+          </button>
+          <button class="mode-btn" data-mode="pve">
+            <strong>CO-OP (PVE)</strong>
+            <span>2 Players • Doubled Goals</span>
+          </button>
+          <button class="mode-btn" data-mode="pvp">
+            <strong>COMPETITIVE (PVP)</strong>
+            <span>2 Players • Race & Sabotage</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="mp-options" class="lobby-section hidden">
+        <label>Multiplayer Connection</label>
+        <div class="toggle-row">
+          <button class="toggle-btn active" data-conn="local">Local Hotseat</button>
+          <button class="toggle-btn" data-conn="host">Online P2P — Host (P1 ♥)</button>
+          <button class="toggle-btn" data-conn="join">Online P2P — Join (P2 ♦)</button>
+        </div>
+
+        <div id="pve-first-row" class="sub-option hidden">
+          <label for="first-player-select">First Turn (Co-op PvE):</label>
+          <select id="first-player-select">
+            <option value="0">Player 1 (♥) Goes First</option>
+            <option value="random">Random (Fate Deck Draw)</option>
+          </select>
+        </div>
+
+        <div id="join-room-box" class="sub-option hidden">
+          <label for="join-room-input">Enter Host Room Code:</label>
+          <div class="join-input-row">
+            <input id="join-room-input" type="text" placeholder="e.g. SDD-4821" />
+            <button id="btn-join-room" class="btn primary">Connect</button>
+          </div>
+          <div id="join-status" class="status-text"></div>
+        </div>
+
+        <div id="host-room-box" class="sub-option hidden">
+          <div class="host-code-display">
+            <span>Room Code:</span>
+            <strong id="host-room-code">Creating...</strong>
+            <button id="btn-copy-code" class="btn small">Copy</button>
+          </div>
+          <div id="host-status" class="status-text">Waiting for Player 2 to connect...</div>
+        </div>
+      </div>
+
+      <div id="goal-select-section" class="lobby-section">
+        <label for="goal-preset-select">Mission Orders (Game Goals)</label>
+        <select id="goal-preset-select">
+          <option value="random">Random (Crypto-Shuffled 6-7-8-9 Fate Sequence)</option>
+        </select>
+      </div>
+
+      <div class="lobby-actions">
+        <button id="btn-start-game" class="btn primary large">Enter The Dungeon</button>
+        <button id="btn-open-ref-lobby" class="btn secondary">Quick Reference</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="game-screen" class="screen">
+    <header class="top-bar">
+      <div class="top-left">
+        <span id="mode-badge" class="badge">SOLO</span>
+        <span id="net-badge" class="badge subtle hidden">HOTSEAT</span>
+        <div id="goal-banner" class="goal-banner"></div>
+      </div>
+      <div class="top-right">
+        <button id="btn-sfx" class="btn small">SFX: ON</button>
+        <button id="btn-bgm" class="btn small">BGM: OFF</button>
+        <button id="btn-ref-game" class="btn small">Card Reference</button>
+        <button id="btn-forfeit" class="btn small danger">Forfeit</button>
+      </div>
+    </header>
+
+    <div id="scroll-banner" class="scroll-banner hidden">
+      <span id="scroll-banner-text"></span>
+      <button id="btn-cancel-scroll" class="btn small danger">Cancel Scroll</button>
+    </div>
+
+    <main id="game-layout" class="game-layout">
+      <!-- LEFT COLUMN: PLAYER 1 -->
+      <div class="side-col">
+        <aside id="p1-panel" class="player-panel hearts"></aside>
+      </div>
+
+      <!-- CENTER COLUMN: DUNGEON BOARD -->
+      <section class="board-container">
+        <div class="turn-bar">
+          <div id="turn-indicator" class="turn-indicator">Turn 1 — Player 1 (♥)</div>
+          <div class="action-pills">
+            <span id="pill-reveal" class="pill active">Reveal: 1</span>
+            <span id="pill-resolve" class="pill active">Resolve: 1</span>
+          </div>
+          <div class="turn-buttons">
+            <button id="btn-merchant" class="btn small gold hidden">Buy Scroll (A♣)</button>
+            <button id="btn-trade" class="btn small hidden">Give Item (Co-op)</button>
+            <button id="btn-end-turn" class="btn small primary">End Turn</button>
+          </div>
+        </div>
+
+        <div id="board-stage" class="board-stage">
+          <div id="dungeon-grid" class="dungeon-grid"></div>
+          <div id="fx-layer" class="fx-layer"></div>
+        </div>
+
+        <div class="log-panel">
+          <div class="log-header">Expedition Chronicle</div>
+          <div id="game-log" class="log-entries"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: PLAYER 2 (2P) + CARD INSPECTOR -->
+      <div class="side-col">
+        <aside id="p2-panel" class="player-panel diamonds hidden"></aside>
+        <aside id="inspector-panel" class="inspector-panel">
+          <div class="inspector-title">Card Inspector</div>
+          <div id="inspector-body" class="inspector-body">
+            <p class="inspector-empty">Hover over any revealed dungeon card or item to inspect its artwork and rules.</p>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- DYNAMIC MODAL OVERLAY -->
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div id="modal-box" class="modal-box"></div>
+  </div>
+
+  <!-- QUICK REFERENCE MODAL -->
+  <div id="ref-overlay" class="modal-overlay hidden">
+    <div class="modal-box ref-modal">
+      <div class="modal-header">
+        <h2>Quick Reference — Standard Deck Dungeon (V1.0)</h2>
+        <button id="btn-close-ref" class="btn small">Close</button>
+      </div>
+      <div class="ref-grid">
+        <div class="ref-item"><strong>A♠ — Dungeon Exit</strong><p>Auto-Resolves on reveal. Required to complete your Game Goals and escape.</p></div>
+        <div class="ref-item"><strong>A♣ — Spell Scroll Merchant</strong><p>Auto-Resolves. At the start of your turn, spend 1 Gem + Resolve to buy & cast 1 Scroll (Defeat, Disable Spike, Foresight, Health +2, Swap).</p></div>
+        <div class="ref-item"><strong>2♣/♠ — Spike Trap</strong><p>Fate Check (draw 2 cards, add total): Odd = Resolved safely. Even = -2 HP, then Resolved.</p></div>
+        <div class="ref-item"><strong>3♣/♠ — Pit Trap</strong><p>Requires Magic Rope to Resolve. Or cross unresolved by paying -2 HP per pass.</p></div>
+        <div class="ref-item"><strong>4♣/♠ — Dead End</strong><p>Never Resolves. Permanently impassable (can only be moved via Swap Scroll).</p></div>
+        <div class="ref-item"><strong>5♣/♠ — Treasure Chest</strong><p>Auto-Resolves. Spend Resolve to open (Fate 1 card): 6=Rusty Key, 7=Magic Rope, 8=Retry Potion, 9=Explosion -2 HP, 10=Health Scroll +2 HP.</p></div>
+        <div class="ref-item"><strong>6♣/♠ — Locked Door</strong><p>Impassable until Resolved using a Rusty Key (consumes Key + Resolve).</p></div>
+        <div class="ref-item"><strong>7♣/♠ — Fickle Fountain</strong><p>Auto-Resolves. Spend Resolve to drink (Fate 1 card): 7, 9 = +2 HP; 6, 8, 10 = -1 HP.</p></div>
+        <div class="ref-item"><strong>8♣/♠ — Secret Passage</strong><p>Auto-Resolves. Once both 8 cards are revealed, warp bidirectionally between them.</p></div>
+        <div class="ref-item"><strong>9♣/♠ — Gem</strong><p>Auto-Resolves. Take immediately on reveal (or spend Resolve later). Spend at Merchant or keep for Gem Goal.</p></div>
+        <div class="ref-item"><strong>10♣/♠ — Slime</strong><p>Fate 1 card: 6, 8, 9, 10 = Defeated; 7 = -1 HP (remains unresolved).</p></div>
+        <div class="ref-item"><strong>J♣/♠ — Skeleton</strong><p>Fate 1 card: 7, 9 = Defeated; 6, 8, 10 = -1 HP (remains unresolved).</p></div>
+        <div class="ref-item"><strong>Q♣/♠ — Swamp Troll</strong><p>Fate 1 card: 6, 8, 10 = Defeated + Bonus Treasure Chest; 7, 9 = -2 HP.</p></div>
+        <div class="ref-item"><strong>K♠ — Magic Shield</strong><p>Auto-Resolves. Equip before HP Deck to absorb one instance of HP damage of any value, then discarded.</p></div>
+        <div class="ref-item"><strong>K♣ — Undead Dragon</strong><p>Fate 1 card: 7 = Defeated + Bonus Blessing (restore full 5 HP); 6, 8, 9, 10 = -3 HP.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
