@@ -183,9 +183,13 @@ h1, h2, h3, .badge, .btn, .section-label, .inspector-title, .log-header, .turn-i
 }
 
 .mode-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 10px;
+}
+.mode-grid .mode-btn {
+  flex: 1 1 190px;
 }
 .mode-btn {
   display: flex;
@@ -1497,6 +1501,271 @@ select, input[type="text"] {
 @keyframes tokenPulse {
   0%, 100% { filter: brightness(1); }
   50% { filter: brightness(1.22); }
+}
+
+
+/* ============================================================================
+   3-PLAYER LIVING DUNGEON (DM PANEL, X-RAY SIGHT, RUMBLE TELLS & JOKERS)
+   ============================================================================ */
+.dm-mode-btn {
+  border-color: rgba(168, 85, 247, 0.45);
+}
+.dm-mode-btn.active {
+  border-color: #c084fc;
+  background: rgba(147, 51, 234, 0.16);
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.25);
+}
+
+.role-row {
+  margin-top: 10px;
+}
+
+.host-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.roster-slot {
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed var(--border);
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.roster-slot.filled {
+  border-style: solid;
+  border-color: var(--emerald);
+  background: rgba(34, 197, 94, 0.1);
+}
+.roster-slot strong {
+  font-family: "Cinzel", serif;
+  font-size: 11px;
+}
+
+.hotseat-view-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(168, 85, 247, 0.12);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+}
+.hs-label {
+  font-family: "Cinzel", serif;
+  font-size: 9.5px;
+  color: #d8b4fe;
+  margin-right: 2px;
+}
+.hs-view-btn.active {
+  border-color: #c084fc;
+  color: #f3e8ff;
+  background: rgba(147, 51, 234, 0.35);
+}
+
+/* ELIMINATED PLAYER STATE (1v1v1) */
+.player-panel.eliminated {
+  opacity: 0.52;
+  filter: grayscale(0.75);
+  border-color: #4b2323;
+}
+.badge.elim-badge {
+  background: rgba(197, 48, 48, 0.25);
+  border-color: var(--crimson-bright);
+  color: #fecaca;
+}
+
+/* DUNGEON MASTER SIDE PANEL */
+.dm-panel {
+  border-color: rgba(168, 85, 247, 0.45);
+  background: linear-gradient(180deg, #1d1626, #120f18);
+}
+.dm-panel.active-turn {
+  border-color: #c084fc;
+  box-shadow: 0 0 26px rgba(168, 85, 247, 0.38);
+}
+.suit-dm {
+  color: #d8b4fe;
+}
+
+.joker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.joker-card {
+  border-radius: 7px;
+  padding: 8px 6px;
+  text-align: center;
+  border: 1.5px solid var(--gold);
+  background: radial-gradient(ellipse at center, #f8f2e4 30%, #d8caa9 100%);
+  color: var(--ink);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  transition: opacity 0.25s ease, filter 0.25s ease;
+}
+.joker-card.joker-red {
+  border-color: #ef4444;
+  color: #9e1c1c;
+}
+.joker-card.joker-black {
+  border-color: #a855f7;
+  color: #171412;
+}
+.joker-card .jk-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+.joker-card strong {
+  font-family: "Cinzel", serif;
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.joker-card small {
+  font-size: 11px;
+  line-height: 1.15;
+  color: #3f3830;
+}
+.joker-card.spent {
+  opacity: 0.32;
+  filter: grayscale(1);
+  border-style: dashed;
+}
+
+/* DM TURN ACTION BAR */
+.dm-turn-buttons {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.btn.dm-btn {
+  background: linear-gradient(180deg, #4c1d95, #2e1065);
+  border-color: #a855f7;
+  color: #f3e8ff;
+}
+.btn.dm-btn:hover:not(:disabled) {
+  border-color: #e9d5ff;
+  box-shadow: 0 0 14px rgba(168, 85, 247, 0.45);
+}
+.btn.joker-btn {
+  background: linear-gradient(180deg, #7f1d1d, #3b0764);
+  border-color: var(--gold-bright);
+  color: #fef08a;
+}
+
+/* DM OMNISCIENCE (X-RAY SIGHT ON HIDDEN CARDS) */
+.card-back.dm-xray {
+  background:
+    radial-gradient(ellipse at center, rgba(243, 234, 215, 0.24) 0%, rgba(24, 20, 34, 0.94) 95%);
+  border: 2px dashed rgba(192, 132, 252, 0.65);
+  box-shadow: inset 0 0 14px rgba(168, 85, 247, 0.28), 0 4px 12px rgba(0, 0, 0, 0.55);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+}
+.card-back.dm-xray::after {
+  display: none;
+}
+.dm-xray-idx {
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  font-family: "Cinzel", serif;
+  font-size: 10px;
+  font-weight: 800;
+  color: #e9d5ff;
+  text-shadow: 0 1px 4px #000;
+  z-index: 3;
+}
+.dm-xray-art {
+  flex: 1;
+  min-height: 0;
+  margin: 13px 10px 2px 10px;
+  border-radius: 3px;
+  background: rgba(245, 238, 221, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  overflow: hidden;
+  opacity: 0.66;
+}
+.dm-xray-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  filter: grayscale(1) contrast(1.1);
+}
+.dm-xray-label {
+  font-family: "Cinzel", serif;
+  font-size: 7px;
+  font-weight: 700;
+  color: #e9d5ff;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 3px #000;
+}
+
+/* DM TARGETING & RUMBLE DUST TELL */
+.cell.dm-target {
+  cursor: pointer;
+}
+.cell.dm-target .card-face,
+.cell.dm-target.empty {
+  box-shadow: 0 0 0 2.5px #c084fc, 0 0 18px rgba(192, 132, 252, 0.75);
+}
+.cell.dm-selected .card-face {
+  box-shadow: 0 0 0 3px #f43f5e, 0 0 22px rgba(244, 63, 94, 0.9);
+}
+
+.cell.dm-rumble .card-rotator {
+  animation: dmStoneRumble 0.95s ease-in-out;
+}
+.cell.dm-rumble::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 10px;
+  border: 2px solid rgba(216, 178, 92, 0.85);
+  box-shadow: 0 0 24px rgba(192, 132, 252, 0.75), inset 0 0 18px rgba(216, 178, 92, 0.45);
+  pointer-events: none;
+  z-index: 18;
+  animation: dustPulseFade 1.25s ease-out forwards;
+}
+
+@keyframes dmStoneRumble {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  12% { transform: translate(-4px, 2px) rotate(-2deg); }
+  25% { transform: translate(4px, -2px) rotate(2deg); }
+  38% { transform: translate(-5px, -1px) rotate(-1.5deg); }
+  52% { transform: translate(4px, 2px) rotate(1.5deg); }
+  66% { transform: translate(-3px, 1px) rotate(-1deg); }
+  82% { transform: translate(2px, -1px) rotate(1deg); }
+}
+
+@keyframes dustPulseFade {
+  0% { opacity: 0; transform: scale(0.92); }
+  22% { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 0; transform: scale(1.12); }
+}
+
+.ref-item.dm-ref {
+  border-color: rgba(168, 85, 247, 0.55);
+  background: rgba(88, 28, 135, 0.16);
 }
 
 @media (max-width: 1120px) {

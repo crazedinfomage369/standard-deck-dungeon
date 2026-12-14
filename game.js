@@ -1,11 +1,12 @@
 /* ============================================================================
-   STANDARD DECK DUNGEON (V1.0) — OSR EDITION
-   - Custom OSR B&W Playing Card Art Loader (assets/art/*.png|jpg|jpeg|webp)
-   - Full English Official Rules (Solo | Co-op PvE | Competitive PvP)
+   STANDARD DECK DUNGEON (V1.0 + 3P LIVING DUNGEON) ? OSR EDITION
+   - Custom OSR B&W Playing Card Art Loader (assets/cards/*.png)
+   - Solo | Co-op 2P | PvP 2P | 2v1 Co-op vs. DM | 1v1v1 FFA vs. DM
    - Cryptographic Unbiased Shuffle (window.crypto.getRandomValues)
-   - 3D Card Flips, Fate Deck Riffle Shuffle, Combat Slash, Damage & Heal FX
+   - Strict Player Tokens + Pit Trap Ledge Tracking
+   - Living Dungeon DM: Shift, Prowl, Re-Arm Spike, Red/Black Jokers, Blood Harvest
    - Procedural Web Audio API SFX & Dark Dungeon BGM
-   - Local Hotseat + Online P2P via PeerJS
+   - Local Hotseat + Online P2P via PeerJS (1?2 Guests + Fog-of-War Sanitization)
    ============================================================================ */
 
 const ROWS = 5;
@@ -38,7 +39,6 @@ function cryptoShuffle(arr) {
 }
 
 function drawFateCards(count = 1) {
-  // Fresh cryptographic shuffle of the full 5-card Fate Deck every single check
   const deck = cryptoShuffle([6, 7, 8, 9, 10]);
   return deck.slice(0, count);
 }
@@ -90,13 +90,10 @@ function preloadAllArt() {
 window.sddArtFallback = function (imgEl, key) {
   if (imgEl.dataset.fbDone) return;
   imgEl.dataset.fbDone = "1";
-
-  // Fallback between space and underscore naming (e.g. secret passage.png <-> secret_passage.png)
   const altName = (ART_FILES[key] || `${key}.png`).includes(" ")
     ? `${key}.png`
     : `${key.replace(/_/g, " ")}.png`;
   const altUrl = encodeURI(`${ART_DIR}/${altName}`);
-
   if (imgEl.getAttribute("src") !== altUrl) {
     imgEl.src = altUrl;
   } else {
@@ -105,7 +102,7 @@ window.sddArtFallback = function (imgEl, key) {
 };
 
 /* ============================================================================
-   3. WEB AUDIO API — PROCEDURAL SFX & DARK DUNGEON BGM
+   3. WEB AUDIO API ? PROCEDURAL SFX & DARK DUNGEON BGM
    ============================================================================ */
 const AudioEngine = (() => {
   let ctx = null;
@@ -177,7 +174,6 @@ const AudioEngine = (() => {
     const c = ensureCtx();
     if (!c || droneNodes) return;
 
-    // Subtle brooding dungeon drone (D2 + A2 filtered)
     const master = c.createGain();
     master.gain.setValueAtTime(0.001, c.currentTime);
     master.gain.linearRampToValueAtTime(0.055, c.currentTime + 2.0);
@@ -190,10 +186,10 @@ const AudioEngine = (() => {
 
     const osc1 = c.createOscillator();
     osc1.type = "sawtooth";
-    osc1.frequency.setValueAtTime(73.42, c.currentTime); // D2
+    osc1.frequency.setValueAtTime(73.42, c.currentTime);
     const osc2 = c.createOscillator();
     osc2.type = "triangle";
-    osc2.frequency.setValueAtTime(110.0, c.currentTime); // A2
+    osc2.frequency.setValueAtTime(110.0, c.currentTime);
 
     osc1.connect(flt);
     osc2.connect(flt);
@@ -201,7 +197,6 @@ const AudioEngine = (() => {
     osc2.start();
     droneNodes = { master, osc1, osc2 };
 
-    // Sparse dark medieval D-Dorian/minor plucked arpeggio notes
     const scale = [146.83, 174.61, 220.0, 261.63, 293.66, 329.63, 349.23, 220.0, 164.81];
     let step = 0;
     bgmTimer = setInterval(() => {
@@ -260,21 +255,15 @@ const AudioEngine = (() => {
       else stopBgmInternal();
       return bgmEnabled;
     },
-    playDeal: (delay = 0) => {
-      playNoise(0.055, 1900, 1.4, 0.08, delay);
-    },
+    playDeal: (delay = 0) => playNoise(0.055, 1900, 1.4, 0.08, delay),
     playFlip: () => {
       playNoise(0.09, 2400, 1.2, 0.16, 0);
       playTone(210, 0.07, "triangle", 0.08, 0.02, 340);
     },
     playShuffleBurst: () => {
-      for (let i = 0; i < 6; i++) {
-        playNoise(0.04, 2200 + i * 180, 1.8, 0.11, i * 0.068);
-      }
+      for (let i = 0; i < 6; i++) playNoise(0.04, 2200 + i * 180, 1.8, 0.11, i * 0.068);
     },
-    playResolve: () => {
-      playTone(330, 0.12, "triangle", 0.1, 0, 440);
-    },
+    playResolve: () => playTone(330, 0.12, "triangle", 0.1, 0, 440),
     playSlash: () => {
       playNoise(0.18, 3200, 0.9, 0.24, 0, "highpass");
       playTone(540, 0.16, "sawtooth", 0.12, 0, 110);
@@ -305,6 +294,15 @@ const AudioEngine = (() => {
       playTone(320, 0.38, "sine", 0.11, 0, 860);
       playNoise(0.32, 2800, 3.0, 0.09, 0.04);
     },
+    playRumble: () => {
+      playTone(68, 0.65, "sawtooth", 0.18, 0, 38);
+      playNoise(0.6, 220, 0.7, 0.28, 0, "lowpass");
+    },
+    playJoker: () => {
+      playTone(587.33, 0.16, "sawtooth", 0.14, 0.00, 415.3);
+      playTone(415.3, 0.22, "sawtooth", 0.15, 0.14, 277.18);
+      playTone(185.0, 0.45, "square", 0.12, 0.30, 92.5);
+    },
     playVictory: () => {
       [293.66, 369.99, 440.0, 587.33].forEach((f, i) => playTone(f, 0.45, "triangle", 0.15, i * 0.13));
     },
@@ -315,7 +313,7 @@ const AudioEngine = (() => {
 })();
 
 /* ============================================================================
-   4. OFFICIAL V1.0 GAME GOALS & CARD DEFINITIONS (FULL ENGLISH)
+   4. OFFICIAL V1.0 GAME GOALS & CARD DEFINITIONS
    ============================================================================ */
 const GOAL_PRESETS = {
   "6789": [
@@ -442,7 +440,7 @@ const GOAL_PRESETS = {
 function getCardMeta(suit, rank) {
   if (rank === "A" && suit === "S") return {
     kind: "exit", artKey: "exit", name: "Dungeon Exit", autoResolve: true,
-    desc: "Auto-Resolves on reveal. Required to escape the dungeon once all other Game Goals are fulfilled."
+    desc: "Auto-Resolves on reveal. Anchored in bedrock (cannot be shifted by DM Shift)."
   };
   if (rank === "A" && suit === "C") return {
     kind: "merchant", artKey: "merchant", name: "Scroll Merchant", autoResolve: true,
@@ -458,7 +456,7 @@ function getCardMeta(suit, rank) {
   };
   if (rank === "4") return {
     kind: "dead_end", artKey: "dead_end", name: "Dead End", autoResolve: false,
-    desc: "Permanently impassable. Cannot be Resolved (may only be relocated using a Swap Scroll)."
+    desc: "Permanently impassable. Cannot be Resolved (may only be relocated using Swap Scroll or Cataclysm)."
   };
   if (rank === "5") return {
     kind: "chest", artKey: "chest", name: "Treasure Chest", autoResolve: true,
@@ -504,7 +502,32 @@ function getCardMeta(suit, rank) {
 }
 
 function suitSymbol(suit) {
-  return suit === "C" ? "♣" : suit === "S" ? "♠" : suit === "H" ? "♥" : "♦";
+  return suit === "C" ? "?" : suit === "S" ? "?" : suit === "H" ? "?" : suit === "D" ? "?" : "??";
+}
+
+function isDmMode(modeOrState) {
+  const m = typeof modeOrState === "string" ? modeOrState : modeOrState?.mode;
+  return m === "dm_pve" || m === "dm_pvp";
+}
+
+function isCoopMode(modeOrState) {
+  const m = typeof modeOrState === "string" ? modeOrState : modeOrState?.mode;
+  return m === "pve" || m === "dm_pve";
+}
+
+function isCompetitiveMode(modeOrState) {
+  const m = typeof modeOrState === "string" ? modeOrState : modeOrState?.mode;
+  return m === "pvp" || m === "dm_pvp";
+}
+
+function isDmTurn(st) {
+  return Boolean(st && isDmMode(st) && st.currentPlayer === 2);
+}
+
+function seatLabel(seat) {
+  if (seat === 0) return "Player 1 (?)";
+  if (seat === 1) return "Player 2 (?)";
+  return "Dungeon Master (??)";
 }
 
 /* ============================================================================
@@ -514,13 +537,18 @@ const lobbyConfig = {
   mode: "solo",
   conn: "local",
   firstPlayer: "0",
-  goalPreset: "random"
+  dmGoalScale: "standard",
+  goalPreset: "random",
+  hostSeat: 0,
+  joinPreferredSeat: "auto"
 };
 
 let net = {
   role: "local", // 'local' | 'host' | 'guest'
+  mySeat: 0,     // 0=P1, 1=P2, 2=DM (used in Online P2P)
   peer: null,
-  conn: null,
+  conn: null,    // guest -> host connection
+  conns: [],     // host -> [{ conn, seat }]
   roomCode: null,
   connected: false
 };
@@ -529,17 +557,18 @@ let state = null;
 let prevSnapshot = null;
 let localPitConfirm = null;
 
-// Client-only animation state
 let clientFx = {
   dealingGameId: null,
-  justFlipped: new Set(),        // "r,c"
-  delayedResolve: new Set(),     // "r,c" newly auto-resolved cards waiting to tilt 90deg
-  combatHitCell: null,           // { key: "r,c", ts }
-  animatedFateKey: null,         // "checkId_attempt"
+  justFlipped: new Set(),
+  delayedResolve: new Set(),
+  rumbleCells: new Set(),
+  combatHitCell: null,
+  animatedFateKey: null,
   fateAnimDone: false,
   fateTimers: [],
-  panelFx: [null, null],         // { type: 'dmg'|'heal'|'shield', text: string, id: number }
-  lastPlayedGameOverId: null
+  panelFx: [null, null],
+  lastPlayedGameOverId: null,
+  hotseatView: "auto" // 'auto' | 'player' | 'dm'
 };
 
 /* ============================================================================
@@ -550,6 +579,8 @@ function createPlayer(idx) {
     idx,
     name: idx === 0 ? "Player 1" : "Player 2",
     suit: idx === 0 ? "H" : "D",
+    alive: true,
+    eliminatedReason: null,
     pos: { r: START_POS.r, c: START_POS.c },
     pitSide: null,
     hp: 5,
@@ -612,32 +643,53 @@ function createNewGame(config) {
   if (!goalCode || goalCode === "random") {
     goalCode = cryptoShuffle(["6", "7", "8", "9"]).join("");
   }
+
+  const shouldDoubleGoals =
+    config.mode === "pve" ||
+    (config.mode === "dm_pve" && config.dmGoalScale === "doubled");
+
   const baseGoals = GOAL_PRESETS[goalCode].map((g) => {
     let target = g.target;
-    if (config.mode === "pve" && !["defeat_dragon", "reveal_exit", "never_lose_hp"].includes(g.type)) {
+    if (shouldDoubleGoals && !["defeat_dragon", "reveal_exit", "never_lose_hp"].includes(g.type)) {
       target = g.target * 2;
     }
     return { ...g, target };
   });
 
   const players = config.mode === "solo" ? [createPlayer(0)] : [createPlayer(0), createPlayer(1)];
+  const dm = isDmMode(config.mode)
+    ? { name: "Dungeon Master", redJoker: 1, blackJoker: 1, lastRearmedKey: null, actionsTaken: 0, kills: 0 }
+    : null;
 
-  let currentPlayer = 0;
+  let firstAdv = 0;
   const initLogs = [];
   initLogs.push({ text: `Entered the Borguus Dungeon. Mission Orders [${goalCode}].`, cls: "sys" });
+  if (dm) {
+    initLogs.push({
+      text: config.mode === "dm_pve"
+        ? "Living Dungeon (2v1): The Dungeon Master awakens with Red & Black Jokers!"
+        : "Living Dungeon (1v1v1 FFA): First hero to finish wins ? DM wins on Total Party Kill!",
+      cls: "sys"
+    });
+  }
 
-  if (config.mode === "pvp" || (config.mode === "pve" && config.firstPlayer === "random")) {
+  if (isCompetitiveMode(config.mode) || (isCoopMode(config.mode) && config.firstPlayer === "random")) {
     let f1 = 0, f2 = 0;
     while (f1 === f2) {
       f1 = drawFateCards(1)[0];
       f2 = drawFateCards(1)[0];
     }
-    currentPlayer = f1 > f2 ? 0 : 1;
+    firstAdv = f1 > f2 ? 0 : 1;
     initLogs.push({
-      text: `Initiative Fate Draw: P1 drew ${f1}♥, P2 drew ${f2}♦ — ${players[currentPlayer].name} acts first!`,
+      text: `Initiative Fate Draw: P1 drew ${f1}?, P2 drew ${f2}? ? ${players[firstAdv].name} acts first!`,
       cls: "sys"
     });
   }
+
+  const roundOrder =
+    config.mode === "solo" ? [0] :
+    !dm ? [firstAdv, 1 - firstAdv] :
+    [firstAdv, 1 - firstAdv, 2];
 
   return {
     gameId: Date.now() + "-" + cryptoRandInt(99999),
@@ -646,15 +698,18 @@ function createNewGame(config) {
     goals: baseGoals,
     board,
     players,
-    currentPlayer,
+    dm,
+    roundOrder,
+    currentPlayer: roundOrder[0],
     turnNumber: 1,
-    turn: { revealLeft: 1, resolveLeft: 1 },
+    turn: { revealLeft: 1, resolveLeft: 1, dmActionsLeft: 0 },
     exitRevealed: false,
     merchantRevealed: false,
     pending: null,
+    queuedBloodHarvest: null,
     fateSeq: 0,
     eventSeq: 0,
-    lastEvent: null, // { seq, type, r, c }
+    lastEvent: null, // { seq, type, r, c, cells? }
     gameOver: null,
     logs: initLogs
   };
@@ -662,17 +717,25 @@ function createNewGame(config) {
 
 function addLog(st, text, cls = "") {
   st.logs.unshift({ text, cls });
-  if (st.logs.length > 70) st.logs.pop();
+  if (st.logs.length > 85) st.logs.pop();
 }
 
-function recordEvent(st, type, r = -1, c = -1) {
+function recordEvent(st, type, r = -1, c = -1, cells = null) {
   st.eventSeq += 1;
-  st.lastEvent = { seq: st.eventSeq, type, r, c };
+  st.lastEvent = { seq: st.eventSeq, type, r, c, cells };
 }
 
 /* ============================================================================
    7. PATHFINDING & REACHABILITY (STRICT TOKEN + PIT LEDGE + SECRET PASSAGES)
    ============================================================================ */
+function isAdjacentToStart(r, c) {
+  return Math.abs(r - START_POS.r) + Math.abs(c - START_POS.c) === 1;
+}
+
+function isTileOccupied(st, r, c) {
+  return st.players.some(pl => pl.alive && pl.pos && pl.pos.r === r && pl.pos.c === c);
+}
+
 function isUnresolvedPit(cell) {
   return Boolean(cell && cell.type === "card" && cell.card.rank === "3" && cell.card.state === "revealed");
 }
@@ -702,6 +765,7 @@ function getSecretPassagePositions(st) {
 
 function placePlayerAtTarget(st, pIdx, r, c, approachPos) {
   const p = st.players[pIdx];
+  if (!p || !p.alive) return;
   if (isPassableCell(st.board[r][c])) {
     p.pos = { r, c };
     p.pitSide = null;
@@ -712,12 +776,17 @@ function placePlayerAtTarget(st, pIdx, r, c, approachPos) {
 }
 
 function computeReachability(st, pIdx = st.currentPlayer) {
+  const infGrid = () => Array.from({ length: ROWS }, () => Array(COLS).fill(Infinity));
+  const nullGrid = () => Array.from({ length: ROWS }, () => Array(COLS).fill(null));
   const p = st.players[pIdx];
+  if (!p || !p.alive) {
+    return { standCost: infGrid(), interactCost: infGrid(), approachFrom: nullGrid() };
+  }
+
   const startPos = p.pos || START_POS;
   const startCell = st.board[startPos.r][startPos.c];
   const onPit = isUnresolvedPit(startCell);
 
-  // Only honor pitSide if player is still on an unresolved Pit and pitSide is orthogonally adjacent
   const activePitSide =
     onPit &&
     p.pitSide &&
@@ -725,15 +794,13 @@ function computeReachability(st, pIdx = st.currentPlayer) {
       ? p.pitSide
       : null;
 
-  const standCost = Array.from({ length: ROWS }, () => Array(COLS).fill(Infinity));
+  const standCost = infGrid();
   const pq = [];
 
   if (onPit) {
-    // Retreating back across the unresolved pit to reach any other side costs 1 pit pass (-2 HP)
     standCost[startPos.r][startPos.c] = 1;
     pq.push({ r: startPos.r, c: startPos.c, cost: 1 });
 
-    // If the tile directly in front of the pit ledge is now passable, stepping onto it is free
     if (activePitSide && isPassableCell(st.board[activePitSide.r][activePitSide.c])) {
       standCost[activePitSide.r][activePitSide.c] = 0;
       pq.push({ r: activePitSide.r, c: activePitSide.c, cost: 0 });
@@ -776,8 +843,8 @@ function computeReachability(st, pIdx = st.currentPlayer) {
     }
   }
 
-  const interactCost = Array.from({ length: ROWS }, () => Array(COLS).fill(Infinity));
-  const approachFrom = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  const interactCost = infGrid();
+  const approachFrom = nullGrid();
 
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
@@ -805,8 +872,6 @@ function computeReachability(st, pIdx = st.currentPlayer) {
     }
   }
 
-  // Strict pit-ledge overrides: free to resolve the pit you're standing at,
-  // and free to interact with the blocked room directly in front of your ledge.
   if (onPit) {
     interactCost[startPos.r][startPos.c] = 0;
     approachFrom[startPos.r][startPos.c] = { r: startPos.r, c: startPos.c };
@@ -820,7 +885,7 @@ function computeReachability(st, pIdx = st.currentPlayer) {
 }
 
 /* ============================================================================
-   8. DAMAGE, HEALING, GOALS & ENDGAME RULES
+   8. DAMAGE, HEALING, GOALS, 1v1v1 ELIMINATION & ENDGAME RULES
    ============================================================================ */
 function applyDamage(st, pIdx, amount, sourceTag) {
   const p = st.players[pIdx];
@@ -888,7 +953,7 @@ function getGoalProgressForPlayer(st, goal, pIdx) {
 }
 
 function getGoalProgress(st, goal, pIdx = null) {
-  if (st.mode === "pve") {
+  if (isCoopMode(st)) {
     if (goal.type === "reveal_exit") return st.exitRevealed ? 1 : 0;
     if (goal.type === "never_lose_hp") {
       return st.players.every(p => p.stats.hpLostTotal === 0) ? 1 : -1;
@@ -941,6 +1006,32 @@ function isGoalImpossible(st, goal, pIdx = null) {
   }
 }
 
+function eliminatePlayerInFfa(st, pIdx, reason) {
+  const p = st.players[pIdx];
+  if (!p || !p.alive) return;
+  p.alive = false;
+  p.eliminatedReason = reason;
+  p.pos = null;
+  p.pitSide = null;
+  if (st.dm) st.dm.kills += 1;
+  addLog(st, `ELIMINATED: ${p.name} is out! (${reason})`, "bad");
+
+  // Clear pending modals owned by the eliminated player
+  if (st.pending && st.pending.playerIdx === pIdx) {
+    st.pending = null;
+  }
+
+  // Queue Blood Harvest recharge for DM if another adventurer still survives
+  const survivors = st.players.filter(pl => pl.alive);
+  if (st.dm && survivors.length > 0) {
+    if (st.dm.redJoker === 0 || st.dm.blackJoker === 0) {
+      st.queuedBloodHarvest = p.name;
+    } else {
+      addLog(st, `Blood Harvest: Both DM Jokers are already at cap (1/1).`, "sys");
+    }
+  }
+}
+
 function evaluateGameEnd(st) {
   if (st.gameOver) return;
 
@@ -955,13 +1046,29 @@ function evaluateGameEnd(st) {
       st.gameOver = { result: "lose", reason: `${dead.name} fell in combat (0 HP). The Co-op expedition failed.` };
       return;
     }
+  } else if (st.mode === "dm_pve") {
+    const dead = st.players.find(p => p.hp <= 0);
+    if (dead) {
+      st.gameOver = { result: "dm", reason: `${dead.name} fell in combat (0 HP)! The Dungeon Master claims victory.` };
+      return;
+    }
   } else if (st.mode === "pvp") {
     if (st.players[0].hp <= 0) {
-      st.gameOver = { result: "p2", reason: "Player 1 (♥) was defeated! Player 2 (♦) wins automatically." };
+      st.gameOver = { result: "p2", reason: "Player 1 (?) was defeated! Player 2 (?) wins automatically." };
       return;
     }
     if (st.players[1].hp <= 0) {
-      st.gameOver = { result: "p1", reason: "Player 2 (♦) was defeated! Player 1 (♥) wins automatically." };
+      st.gameOver = { result: "p1", reason: "Player 2 (?) was defeated! Player 1 (?) wins automatically." };
+      return;
+    }
+  } else if (st.mode === "dm_pvp") {
+    for (let i = 0; i < st.players.length; i++) {
+      if (st.players[i].alive && st.players[i].hp <= 0) {
+        eliminatePlayerInFfa(st, i, "HP depleted to 0");
+      }
+    }
+    if (st.players.every(p => !p.alive)) {
+      st.gameOver = { result: "dm", reason: "TOTAL PARTY KILL! Both adventurers perished inside the Living Dungeon." };
       return;
     }
   }
@@ -978,37 +1085,74 @@ function evaluateGameEnd(st) {
       st.gameOver = { result: "lose", reason: `Goal "${imp.label}" is no longer possible. Expedition failed.` };
       return;
     }
-  } else if (st.mode === "pve") {
+  } else if (st.mode === "pve" || st.mode === "dm_pve") {
     if (st.goals.every(g => isGoalMet(st, g))) {
-      st.gameOver = { result: "win", reason: "Co-op Victory! Both soldiers accomplished all doubled Game Goals and escaped." };
+      st.gameOver = {
+        result: "win",
+        reason: st.mode === "dm_pve"
+          ? "Party Victory! Both adventurers outsmarted the Dungeon Master and escaped!"
+          : "Co-op Victory! Both soldiers accomplished all doubled Game Goals and escaped."
+      };
       return;
     }
     const imp = st.goals.find(g => isGoalImpossible(st, g));
     if (imp) {
-      st.gameOver = { result: "lose", reason: `Co-op Goal "${imp.label}" is no longer possible. Expedition failed.` };
+      st.gameOver = {
+        result: st.mode === "dm_pve" ? "dm" : "lose",
+        reason: `Co-op Goal "${imp.label}" is no longer possible. ${st.mode === "dm_pve" ? "The Dungeon Master wins!" : "Expedition failed."}`
+      };
       return;
     }
   } else if (st.mode === "pvp") {
     if (st.goals.every(g => isGoalMet(st, g, 0))) {
-      st.gameOver = { result: "p1", reason: "Player 1 (♥) completed all Game Goals first and claimed victory!" };
+      st.gameOver = { result: "p1", reason: "Player 1 (?) completed all Game Goals first and claimed victory!" };
       return;
     }
     if (st.goals.every(g => isGoalMet(st, g, 1))) {
-      st.gameOver = { result: "p2", reason: "Player 2 (♦) completed all Game Goals first and claimed victory!" };
+      st.gameOver = { result: "p2", reason: "Player 2 (?) completed all Game Goals first and claimed victory!" };
       return;
     }
     const p1Imp = st.goals.find(g => isGoalImpossible(st, g, 0));
     const p2Imp = st.goals.find(g => isGoalImpossible(st, g, 1));
     if (p1Imp && !p2Imp) {
-      st.gameOver = { result: "p2", reason: `Sabotage! Player 1 can no longer complete "${p1Imp.label}". Player 2 (♦) wins!` };
+      st.gameOver = { result: "p2", reason: `Sabotage! Player 1 can no longer complete "${p1Imp.label}". Player 2 (?) wins!` };
       return;
     }
     if (p2Imp && !p1Imp) {
-      st.gameOver = { result: "p1", reason: `Sabotage! Player 2 can no longer complete "${p2Imp.label}". Player 1 (♥) wins!` };
+      st.gameOver = { result: "p1", reason: `Sabotage! Player 2 can no longer complete "${p2Imp.label}". Player 1 (?) wins!` };
       return;
     }
     if (p1Imp && p2Imp) {
       st.gameOver = { result: "lose", reason: "Neither soldier can complete their Game Goals. Mutual defeat." };
+    }
+  } else if (st.mode === "dm_pvp") {
+    for (let i = 0; i < st.players.length; i++) {
+      if (st.players[i].alive && st.goals.every(g => isGoalMet(st, g, i))) {
+        st.gameOver = {
+          result: i === 0 ? "p1" : "p2",
+          reason: `${st.players[i].name} (${suitSymbol(st.players[i].suit)}) survived the Living Dungeon and completed all Game Goals!`
+        };
+        return;
+      }
+    }
+    for (let i = 0; i < st.players.length; i++) {
+      if (!st.players[i].alive) continue;
+      const imp = st.goals.find(g => isGoalImpossible(st, g, i));
+      if (imp) {
+        eliminatePlayerInFfa(st, i, `Goal "${imp.label}" became impossible`);
+      }
+    }
+    if (st.players.every(p => !p.alive)) {
+      st.gameOver = { result: "dm", reason: "TOTAL PARTY KILL! Neither adventurer can escape the Living Dungeon." };
+      return;
+    }
+    // Fire queued Blood Harvest once board is clear and game continues
+    if (st.queuedBloodHarvest && !st.pending && !st.gameOver) {
+      const victimName = st.queuedBloodHarvest;
+      st.queuedBloodHarvest = null;
+      if (st.dm && (st.dm.redJoker === 0 || st.dm.blackJoker === 0)) {
+        st.pending = { type: "DM_BLOOD_HARVEST", playerIdx: 2, victimName };
+      }
     }
   }
 }
@@ -1030,34 +1174,61 @@ function dispatchAction(action) {
   processAction(state, action);
   evaluateGameEnd(state);
   autoAdvanceTurnIfDone(state);
+  evaluateGameEnd(state);
 
-  if (net.role === "host" && net.conn && net.connected) {
-    net.conn.send({ type: "STATE", state });
+  if (net.role === "host") {
+    broadcastHostState();
   }
   syncAndRender();
 }
 
+function getNextTurnSeat(st) {
+  const order = st.roundOrder;
+  const curIdx = order.indexOf(st.currentPlayer);
+  for (let step = 1; step <= order.length; step++) {
+    const cand = order[(curIdx + step) % order.length];
+    if (cand === 2) return 2;
+    if (st.players[cand] && st.players[cand].alive) return cand;
+  }
+  return st.currentPlayer;
+}
+
 function autoAdvanceTurnIfDone(st) {
   if (st.gameOver || st.pending) return;
-  if (st.turn.revealLeft === 0 && st.turn.resolveLeft === 0) {
+
+  // If active adventurer was eliminated in 1v1v1, advance immediately
+  if (st.currentPlayer !== 2 && st.players[st.currentPlayer] && !st.players[st.currentPlayer].alive) {
     endTurnInternal(st);
+    return;
+  }
+
+  if (isDmTurn(st)) {
+    if (st.turn.dmActionsLeft <= 0) endTurnInternal(st);
+  } else {
+    if (st.turn.revealLeft === 0 && st.turn.resolveLeft === 0) endTurnInternal(st);
   }
 }
 
 function endTurnInternal(st) {
   if (st.gameOver || st.pending) return;
-  if (st.players.length > 1) st.currentPlayer = 1 - st.currentPlayer;
+  st.currentPlayer = getNextTurnSeat(st);
   st.turnNumber += 1;
-  st.turn = { revealLeft: 1, resolveLeft: 1 };
-  const cur = st.players[st.currentPlayer];
-  addLog(st, `--- Turn ${st.turnNumber}: ${cur.name} (${suitSymbol(cur.suit)}) ---`, "sys");
+
+  if (st.currentPlayer === 2) {
+    st.turn = { revealLeft: 0, resolveLeft: 0, dmActionsLeft: 1 };
+    addLog(st, `--- Turn ${st.turnNumber}: Dungeon Master (??) stirs the labyrinth ---`, "sys");
+  } else {
+    st.turn = { revealLeft: 1, resolveLeft: 1, dmActionsLeft: 0 };
+    const cur = st.players[st.currentPlayer];
+    addLog(st, `--- Turn ${st.turnNumber}: ${cur.name} (${suitSymbol(cur.suit)}) ---`, "sys");
+  }
 }
 
 function processAction(st, action) {
   if (st.gameOver) return;
 
   const pIdx = st.currentPlayer;
-  const p = st.players[pIdx];
+  const p = pIdx < 2 ? st.players[pIdx] : null;
 
   if (action.actorIdx !== undefined) {
     const expectedActor = st.pending ? st.pending.playerIdx : st.currentPlayer;
@@ -1066,14 +1237,26 @@ function processAction(st, action) {
 
   switch (action.type) {
     case "END_TURN": {
-      if (st.pending) return;
+      if (st.pending || isDmTurn(st)) return;
       endTurnInternal(st);
       break;
     }
 
     case "FORFEIT": {
       const quitter = action.actorIdx ?? st.currentPlayer;
-      if (st.mode === "pvp") {
+      if (st.mode === "dm_pvp") {
+        if (quitter === 2) {
+          st.gameOver = { result: "win", reason: "The Dungeon Master surrendered! The surviving adventurers escape." };
+        } else {
+          eliminatePlayerInFfa(st, quitter, "Forfeited the match");
+        }
+      } else if (st.mode === "dm_pve") {
+        if (quitter === 2) {
+          st.gameOver = { result: "win", reason: "The Dungeon Master surrendered! Party Victory!" };
+        } else {
+          st.gameOver = { result: "dm", reason: `${st.players[quitter].name} abandoned the dungeon. Dungeon Master wins!` };
+        }
+      } else if (st.mode === "pvp") {
         st.gameOver = {
           result: quitter === 0 ? "p2" : "p1",
           reason: `${st.players[quitter].name} forfeited the match!`
@@ -1087,12 +1270,72 @@ function processAction(st, action) {
       break;
     }
 
+    /* ---------------- DM TURN & JOKER ACTIONS ---------------- */
+    case "DM_START_ACTION": {
+      if (!isDmTurn(st) || st.pending || st.turn.dmActionsLeft <= 0) return;
+      const mode = action.dmAction; // 'shift' | 'prowl' | 'rearm' | 'cataclysm'
+      if (mode === "cataclysm" && st.dm.blackJoker <= 0) return;
+      if (!hasDmTargetsFor(st, mode)) {
+        addLog(st, `No valid targets available for that DM action.`, "bad");
+        return;
+      }
+      st.pending = { type: "DM_TARGET", playerIdx: 2, dmAction: mode, selectedCells: [] };
+      break;
+    }
+
+    case "DM_PASS": {
+      if (!isDmTurn(st) || st.pending || st.turn.dmActionsLeft <= 0) return;
+      st.dm.lastRearmedKey = null;
+      st.turn.dmActionsLeft = 0;
+      addLog(st, `The Dungeon Master bides time in the shadows.`, "sys");
+      break;
+    }
+
+    case "DM_RED_JOKER_USE": {
+      if (!st.pending || st.pending.type !== "DM_RED_JOKER_PROMPT") return;
+      if (!st.dm || st.dm.redJoker <= 0) return;
+      const fc = st.pending.fateCheck;
+      st.dm.redJoker = 0;
+      recordEvent(st, "joker", fc.r, fc.c);
+      addLog(st, `RED JOKER ? WICKED FATE! The Dungeon Master forces ${st.players[fc.playerIdx].name} to reshuffle and redraw!`, "bad");
+      startFateCheck(st, fc.playerIdx, fc.sourceType, fc.r, fc.c, fc.retried, fc.checkId, fc.attempt + 1, true);
+      break;
+    }
+
+    case "DM_RED_JOKER_PASS": {
+      if (!st.pending || st.pending.type !== "DM_RED_JOKER_PROMPT") return;
+      const fc = st.pending.fateCheck;
+      resolveFateCheckOutcome(st, fc);
+      break;
+    }
+
+    case "DM_BLOOD_HARVEST_PICK": {
+      if (!st.pending || st.pending.type !== "DM_BLOOD_HARVEST") return;
+      const pick = action.joker; // 'red' | 'black'
+      if (pick === "red" && st.dm.redJoker === 0) {
+        st.dm.redJoker = 1;
+        recordEvent(st, "joker");
+        addLog(st, `Blood Harvest! The Dungeon Master recharged the Red Joker (Wicked Fate).`, "bad");
+        st.pending = null;
+      } else if (pick === "black" && st.dm.blackJoker === 0) {
+        st.dm.blackJoker = 1;
+        recordEvent(st, "joker");
+        addLog(st, `Blood Harvest! The Dungeon Master recharged the Black Joker (Cataclysm).`, "bad");
+        st.pending = null;
+      }
+      break;
+    }
+
+    /* ---------------- BOARD CELL CLICK ---------------- */
     case "CELL_CLICK": {
       const { r, c, pitConfirmed } = action;
       if (st.pending) {
         if (st.pending.type === "SCROLL_TARGET") handleScrollTargetClick(st, r, c);
+        else if (st.pending.type === "DM_TARGET") handleDmTargetClick(st, r, c);
         return;
       }
+
+      if (isDmTurn(st) || !p || !p.alive) return;
 
       const cell = st.board[r][c];
       if (cell.type !== "card") return;
@@ -1203,7 +1446,7 @@ function processAction(st, action) {
           st.board[r][c] = { type: "empty" };
           placePlayerAtTarget(st, pIdx, r, c, approach);
           recordEvent(st, "resolve", r, c);
-          addLog(st, `${p.name} equipped the Magic Shield (K♠)!`, "good");
+          addLog(st, `${p.name} equipped the Magic Shield (K?)!`, "good");
           return;
         }
         if (meta.isMonster) {
@@ -1221,7 +1464,13 @@ function processAction(st, action) {
 
     case "FATE_ACCEPT": {
       if (!st.pending || st.pending.type !== "FATE_CHECK") return;
-      resolveFateCheckOutcome(st, st.pending);
+      const fc = st.pending;
+      // Living Dungeon: DM gets a Red Joker reaction right after player finishes check
+      if (isDmMode(st) && st.dm && st.dm.redJoker > 0 && !fc.dmReacted) {
+        st.pending = { type: "DM_RED_JOKER_PROMPT", playerIdx: 2, fateCheck: fc };
+        return;
+      }
+      resolveFateCheckOutcome(st, fc);
       break;
     }
 
@@ -1233,7 +1482,7 @@ function processAction(st, action) {
       actor.inv.retry = false;
       actor.stats.retryUsed += 1;
       addLog(st, `${actor.name} drank a Retry Potion to redraw the Fate Check!`, "sys");
-      startFateCheck(st, fc.playerIdx, fc.sourceType, fc.r, fc.c, true, fc.checkId, fc.attempt + 1);
+      startFateCheck(st, fc.playerIdx, fc.sourceType, fc.r, fc.c, true, fc.checkId, fc.attempt + 1, fc.dmReacted);
       break;
     }
 
@@ -1249,7 +1498,7 @@ function processAction(st, action) {
         } else if (pp.kind === "shield") {
           actor.shield = true;
           recordEvent(st, "resolve", pp.r, pp.c);
-          addLog(st, `${actor.name} equipped the Magic Shield (K♠)!`, "good");
+          addLog(st, `${actor.name} equipped the Magic Shield (K?)!`, "good");
         } else {
           actor.trophies.push(pp.kind);
           recordEvent(st, "gem", pp.r, pp.c);
@@ -1283,7 +1532,7 @@ function processAction(st, action) {
       if (!st.pending || st.pending.type !== "DUPLICATE_ITEM_PROMPT") return;
       const dp = st.pending;
       const otherIdx = 1 - dp.playerIdx;
-      if (action.give && st.players[otherIdx]) {
+      if (action.give && st.players[otherIdx] && st.players[otherIdx].alive) {
         if (dp.itemKey === "health_scroll") {
           healPlayer(st, otherIdx, 2);
           addLog(st, `${st.players[dp.playerIdx].name} gave the Health Scroll (+2 HP) to ${st.players[otherIdx].name}.`, "good");
@@ -1300,7 +1549,7 @@ function processAction(st, action) {
     }
 
     case "OPEN_MERCHANT": {
-      if (st.pending) return;
+      if (st.pending || isDmTurn(st) || !p || !p.alive) return;
       if (!st.merchantRevealed || st.turn.revealLeft !== 1 || st.turn.resolveLeft !== 1 || p.gems < 1) return;
       st.pending = { type: "MERCHANT_SHOP", playerIdx: pIdx };
       break;
@@ -1317,7 +1566,8 @@ function processAction(st, action) {
       if (p.gems < 1) return;
 
       if (scrollType === "health") {
-        if (st.players.length === 1) {
+        const livingTargets = st.players.filter(pl => pl.alive);
+        if (livingTargets.length <= 1) {
           p.gems -= 1;
           st.turn.resolveLeft -= 1;
           p.stats.scrollsBought += 1;
@@ -1343,6 +1593,7 @@ function processAction(st, action) {
     case "HEALTH_SCROLL_APPLY": {
       if (!st.pending || st.pending.type !== "HEALTH_SCROLL_TARGET") return;
       const targetIdx = action.targetIdx;
+      if (!st.players[targetIdx] || !st.players[targetIdx].alive) return;
       p.gems -= 1;
       st.turn.resolveLeft -= 1;
       p.stats.scrollsBought += 1;
@@ -1354,12 +1605,14 @@ function processAction(st, action) {
     }
 
     case "CANCEL_SCROLL": {
-      if (st.pending && ["SCROLL_TARGET", "HEALTH_SCROLL_TARGET"].includes(st.pending.type)) st.pending = null;
+      if (st.pending && ["SCROLL_TARGET", "HEALTH_SCROLL_TARGET", "DM_TARGET"].includes(st.pending.type)) {
+        st.pending = null;
+      }
       break;
     }
 
     case "OPEN_TRADE": {
-      if (st.pending || st.mode !== "pve" || st.turn.resolveLeft <= 0) return;
+      if (st.pending || !isCoopMode(st) || isDmTurn(st) || st.turn.resolveLeft <= 0) return;
       st.pending = { type: "TRADE_MODAL", playerIdx: pIdx };
       break;
     }
@@ -1368,7 +1621,7 @@ function processAction(st, action) {
       if (!st.pending || st.pending.type !== "TRADE_MODAL") return;
       const itemKey = action.itemKey;
       const other = st.players[1 - pIdx];
-      if (!p.inv[itemKey] || other.inv[itemKey]) return;
+      if (!other || !other.alive || !p.inv[itemKey] || other.inv[itemKey]) return;
       p.inv[itemKey] = false;
       other.inv[itemKey] = true;
       st.turn.resolveLeft -= 1;
@@ -1382,7 +1635,7 @@ function processAction(st, action) {
 }
 
 /* ============================================================================
-   10. REVEAL, FATE CHECK & SPELL SCROLL EXECUTION
+   10. REVEAL, FATE CHECK, SPELL SCROLLS & DM LIVING DUNGEON EXECUTION
    ============================================================================ */
 function revealCardAt(st, pIdx, r, c, viaForesight) {
   const cell = st.board[r][c];
@@ -1393,7 +1646,7 @@ function revealCardAt(st, pIdx, r, c, viaForesight) {
   card.state = meta.autoResolve ? "resolved" : "revealed";
   addLog(
     st,
-    `${p.name} ${viaForesight ? "used Foresight to reveal" : "revealed"} ${card.rank}${suitSymbol(card.suit)} — ${meta.name}.`
+    `${p.name} ${viaForesight ? "used Foresight to reveal" : "revealed"} ${card.rank}${suitSymbol(card.suit)} ? ${meta.name}.`
   );
 
   if (meta.kind === "exit") {
@@ -1412,11 +1665,11 @@ function revealCardAt(st, pIdx, r, c, viaForesight) {
   } else if (meta.kind === "gem") {
     st.pending = { type: "PICKUP_PROMPT", playerIdx: pIdx, r, c, kind: "gem", label: "Gem (9)" };
   } else if (meta.kind === "shield") {
-    st.pending = { type: "PICKUP_PROMPT", playerIdx: pIdx, r, c, kind: "shield", label: "Magic Shield (K♠)" };
+    st.pending = { type: "PICKUP_PROMPT", playerIdx: pIdx, r, c, kind: "shield", label: "Magic Shield (K?)" };
   }
 }
 
-function startFateCheck(st, pIdx, sourceType, r, c, retried = false, existingCheckId = null, attempt = 1) {
+function startFateCheck(st, pIdx, sourceType, r, c, retried = false, existingCheckId = null, attempt = 1, dmReacted = false) {
   const p = st.players[pIdx];
   const count = sourceType === "spike" ? 2 : 1;
   const drawn = drawFateCards(count);
@@ -1427,48 +1680,48 @@ function startFateCheck(st, pIdx, sourceType, r, c, retried = false, existingChe
   let title = "Fate Check";
 
   if (sourceType === "spike") {
-    title = "Spike Trap — Fate Check (2 Cards)";
+    title = "Spike Trap ? Fate Check (2 Cards)";
     isSuccess = sum % 2 === 1;
     outcomeText = isSuccess
-      ? `Total ${sum} (Odd) — Trap Disarmed Safely!`
-      : `Total ${sum} (Even) — Trap Triggered! Suffer -2 HP, then Resolved.`;
+      ? `Total ${sum} (Odd) ? Trap Disarmed Safely!`
+      : `Total ${sum} (Even) ? Trap Triggered! Suffer -2 HP, then Resolved.`;
   } else if (sourceType === "chest" || sourceType === "bonus_chest") {
-    title = sourceType === "bonus_chest" ? "Bonus Treasure Chest — Fate Check" : "Treasure Chest — Fate Check";
+    title = sourceType === "bonus_chest" ? "Bonus Treasure Chest ? Fate Check" : "Treasure Chest ? Fate Check";
     const v = drawn[0];
-    if (v === 6) { isSuccess = true; outcomeText = "Drew 6 — Found a Rusty Key (J)!"; }
-    else if (v === 7) { isSuccess = true; outcomeText = "Drew 7 — Found a Magic Rope (Q)!"; }
-    else if (v === 8) { isSuccess = true; outcomeText = "Drew 8 — Found a Retry Potion (K)!"; }
-    else if (v === 9) { isSuccess = false; outcomeText = "Drew 9 — EXPLOSION TRAP! Suffer -2 HP!"; }
-    else { isSuccess = true; outcomeText = "Drew 10 — Health Scroll (+2 HP immediately)!"; }
+    if (v === 6) { isSuccess = true; outcomeText = "Drew 6 ? Found a Rusty Key (J)!"; }
+    else if (v === 7) { isSuccess = true; outcomeText = "Drew 7 ? Found a Magic Rope (Q)!"; }
+    else if (v === 8) { isSuccess = true; outcomeText = "Drew 8 ? Found a Retry Potion (K)!"; }
+    else if (v === 9) { isSuccess = false; outcomeText = "Drew 9 ? EXPLOSION TRAP! Suffer -2 HP!"; }
+    else { isSuccess = true; outcomeText = "Drew 10 ? Health Scroll (+2 HP immediately)!"; }
   } else if (sourceType === "fountain") {
-    title = "Fickle Fountain — Fate Check";
+    title = "Fickle Fountain ? Fate Check";
     const v = drawn[0];
     isSuccess = v % 2 === 1;
-    outcomeText = isSuccess ? `Drew ${v} (Odd) — Restorative Waters! Restore +2 HP.` : `Drew ${v} (Even) — Poisoned Waters! Suffer -1 HP.`;
+    outcomeText = isSuccess ? `Drew ${v} (Odd) ? Restorative Waters! Restore +2 HP.` : `Drew ${v} (Even) ? Poisoned Waters! Suffer -1 HP.`;
   } else if (sourceType === "slime") {
-    title = "Combat vs. Slime — Fate Check";
+    title = "Combat vs. Slime ? Fate Check";
     const v = drawn[0];
     isSuccess = v !== 7;
-    outcomeText = isSuccess ? `Drew ${v} — Victory! Slime defeated.` : `Drew 7 — Acid Burn! Suffer -1 HP; Slime remains.`;
+    outcomeText = isSuccess ? `Drew ${v} ? Victory! Slime defeated.` : `Drew 7 ? Acid Burn! Suffer -1 HP; Slime remains.`;
   } else if (sourceType === "skeleton") {
-    title = "Combat vs. Skeleton — Fate Check";
+    title = "Combat vs. Skeleton ? Fate Check";
     const v = drawn[0];
     isSuccess = v % 2 === 1;
-    outcomeText = isSuccess ? `Drew ${v} (Odd) — Victory! Skeleton shattered.` : `Drew ${v} (Even) — Dagger Strike! Suffer -1 HP; Skeleton remains.`;
+    outcomeText = isSuccess ? `Drew ${v} (Odd) ? Victory! Skeleton shattered.` : `Drew ${v} (Even) ? Dagger Strike! Suffer -1 HP; Skeleton remains.`;
   } else if (sourceType === "troll") {
-    title = "Combat vs. Swamp Troll — Fate Check";
+    title = "Combat vs. Swamp Troll ? Fate Check";
     const v = drawn[0];
     isSuccess = v % 2 === 0;
     outcomeText = isSuccess
-      ? `Drew ${v} (Even) — Victory! Swamp Troll slain + Bonus Treasure Chest!`
-      : `Drew ${v} (Odd) — Crushing Mace! Suffer -2 HP; Swamp Troll remains.`;
+      ? `Drew ${v} (Even) ? Victory! Swamp Troll slain + Bonus Treasure Chest!`
+      : `Drew ${v} (Odd) ? Crushing Mace! Suffer -2 HP; Swamp Troll remains.`;
   } else if (sourceType === "dragon") {
-    title = "Boss Combat vs. Undead Dragon — Fate Check";
+    title = "Boss Combat vs. Undead Dragon ? Fate Check";
     const v = drawn[0];
     isSuccess = v === 7;
     outcomeText = isSuccess
-      ? `Drew 7 — MIRACLE! Undead Dragon slain + Bonus Blessing (Full 5 HP)!`
-      : `Drew ${v} — Acid Flame Breath! Suffer -3 HP; Dragon remains.`;
+      ? `Drew 7 ? MIRACLE! Undead Dragon slain + Bonus Blessing (Full 5 HP)!`
+      : `Drew ${v} ? Acid Flame Breath! Suffer -3 HP; Dragon remains.`;
   }
 
   const checkId = existingCheckId ?? (++st.fateSeq);
@@ -1486,6 +1739,7 @@ function startFateCheck(st, pIdx, sourceType, r, c, retried = false, existingChe
     isSuccess,
     outcomeText,
     retried,
+    dmReacted,
     canRetry: p.inv.retry && !retried
   };
 }
@@ -1518,10 +1772,10 @@ function resolveFateCheckOutcome(st, fc) {
     p.stats.fountainDrank += 1;
     if (fc.isSuccess) {
       p.stats.fountainHealed += 1;
-      addLog(st, `${p.name} drank from the Fickle Fountain (drew ${fc.drawn[0]}) — Healed!`, "good");
+      addLog(st, `${p.name} drank from the Fickle Fountain (drew ${fc.drawn[0]}) ? Healed!`, "good");
       healPlayer(st, fc.playerIdx, 2);
     } else {
-      addLog(st, `${p.name} drank from the Fickle Fountain (drew ${fc.drawn[0]}) — Poisoned!`, "bad");
+      addLog(st, `${p.name} drank from the Fickle Fountain (drew ${fc.drawn[0]}) ? Poisoned!`, "bad");
       applyDamage(st, fc.playerIdx, 1, "fountain");
     }
     return;
@@ -1536,8 +1790,10 @@ function resolveFateCheckOutcome(st, fc) {
       applyDamage(st, fc.playerIdx, 2, "chest_bomb");
       return;
     }
+    const other = st.players[1 - fc.playerIdx];
+    const otherAlive = Boolean(other && other.alive);
     if (v === 10) {
-      if (st.players.length > 1 && p.hp === 5) {
+      if (otherAlive && p.hp === 5) {
         st.pending = {
           type: "DUPLICATE_ITEM_PROMPT",
           playerIdx: fc.playerIdx,
@@ -1561,7 +1817,7 @@ function resolveFateCheckOutcome(st, fc) {
       if (loot.key === "rope") p.stats.ropeFound += 1;
       recordEvent(st, "gem");
       addLog(st, `${p.name} looted a ${loot.name} from the chest!`, "good");
-    } else if (st.players.length > 1 && !st.players[1 - fc.playerIdx].inv[loot.key]) {
+    } else if (otherAlive && !other.inv[loot.key]) {
       st.pending = {
         type: "DUPLICATE_ITEM_PROMPT",
         playerIdx: fc.playerIdx,
@@ -1569,7 +1825,7 @@ function resolveFateCheckOutcome(st, fc) {
         itemName: loot.name
       };
     } else {
-      addLog(st, `${p.name} drew duplicate ${loot.name} — item vanished.`);
+      addLog(st, `${p.name} drew duplicate ${loot.name} ? item vanished.`);
     }
     return;
   }
@@ -1604,6 +1860,28 @@ function resolveFateCheckOutcome(st, fc) {
     recordEvent(st, "combat_fail", fc.r, fc.c);
     addLog(st, `${p.name} missed the ${meta.name} (drew ${fc.drawn[0]})!`, "bad");
     applyDamage(st, fc.playerIdx, dmg, fc.sourceType);
+  }
+}
+
+function swapBoardRoomsWithTokens(st, r1, c1, r2, c2) {
+  const tmp = st.board[r1][c1];
+  st.board[r1][c1] = st.board[r2][c2];
+  st.board[r2][c2] = tmp;
+
+  for (const pl of st.players) {
+    if (!pl.alive || !pl.pos) continue;
+    if (pl.pos.r === r1 && pl.pos.c === c1) {
+      pl.pos = { r: r2, c: c2 };
+    } else if (pl.pos.r === r2 && pl.pos.c === c2) {
+      pl.pos = { r: r1, c: c1 };
+    }
+    if (
+      pl.pitSide &&
+      (!isUnresolvedPit(st.board[pl.pos.r][pl.pos.c]) ||
+        Math.abs(pl.pos.r - pl.pitSide.r) + Math.abs(pl.pos.c - pl.pitSide.c) !== 1)
+    ) {
+      pl.pitSide = null;
+    }
   }
 }
 
@@ -1644,25 +1922,7 @@ function handleScrollTargetClick(st, r, c) {
       sp.selectedCells = [];
       return;
     }
-    const tmp = st.board[first.r][first.c];
-    st.board[first.r][first.c] = st.board[r][c];
-    st.board[r][c] = tmp;
-
-    for (const pl of st.players) {
-      if (pl.pos.r === first.r && pl.pos.c === first.c) {
-        pl.pos = { r, c };
-      } else if (pl.pos.r === r && pl.pos.c === c) {
-        pl.pos = { r: first.r, c: first.c };
-      }
-      if (
-        pl.pitSide &&
-        (!isUnresolvedPit(st.board[pl.pos.r][pl.pos.c]) ||
-          Math.abs(pl.pos.r - pl.pitSide.r) + Math.abs(pl.pos.c - pl.pitSide.c) !== 1)
-      ) {
-        pl.pitSide = null;
-      }
-    }
-
+    swapBoardRoomsWithTokens(st, first.r, first.c, r, c);
     p.gems -= 1;
     st.turn.resolveLeft -= 1;
     p.stats.scrollsBought += 1;
@@ -1691,7 +1951,7 @@ function handleScrollTargetClick(st, r, c) {
     card.state = "resolved";
     if (meta.kind === "slime") p.stats.resolveSlime += 1;
     recordEvent(st, "combat_win", r, c);
-    addLog(st, `${p.name} cast a Defeat Scroll — ${meta.name} vanquished instantly!`, "good");
+    addLog(st, `${p.name} cast a Defeat Scroll ? ${meta.name} vanquished instantly!`, "good");
     st.pending = {
       type: "PICKUP_PROMPT",
       playerIdx: sp.playerIdx,
@@ -1704,22 +1964,318 @@ function handleScrollTargetClick(st, r, c) {
   }
 }
 
+/* ---------------- DM GUARDRAIL VALIDATORS & EXECUTORS ---------------- */
+function isValidShiftPair(st, r1, c1, r2, c2) {
+  if (r1 === r2 && c1 === c2) return false;
+  if (Math.abs(r1 - r2) + Math.abs(c1 - c2) > 2) return false;
+  const a = st.board[r1][c1];
+  const b = st.board[r2][c2];
+  if (a.type !== "card" || b.type !== "card") return false;
+  if (a.card.state !== "hidden" || b.card.state !== "hidden") return false;
+  // Exit (A?) is anchored in bedrock
+  if ((a.card.rank === "A" && a.card.suit === "S") || (b.card.rank === "A" && b.card.suit === "S")) return false;
+  // Dead Ends (4) cannot be shifted directly adjacent to Start Altar (X)
+  if (a.card.rank === "4" && isAdjacentToStart(r2, c2)) return false;
+  if (b.card.rank === "4" && isAdjacentToStart(r1, c1)) return false;
+  return true;
+}
+
+function isValidCataclysmPair(st, r1, c1, r2, c2) {
+  if (r1 === r2 && c1 === c2) return false;
+  const a = st.board[r1][c1];
+  const b = st.board[r2][c2];
+  if (a.type !== "card" || b.type !== "card") return false;
+  // Dead Ends (4) cannot be dropped directly adjacent to Start Altar (X)
+  if (a.card.rank === "4" && isAdjacentToStart(r2, c2)) return false;
+  if (b.card.rank === "4" && isAdjacentToStart(r1, c1)) return false;
+  return true;
+}
+
+function getValidProwlDestinations(st, mr, mc) {
+  const res = [];
+  const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  for (const [dr, dc] of dirs) {
+    const nr = mr + dr, nc = mc + dc;
+    if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+    if (isTileOccupied(st, nr, nc)) continue;
+    const cell = st.board[nr][nc];
+    if (cell.type === "empty" || (cell.type === "card" && cell.card.state === "resolved")) {
+      res.push({ r: nr, c: nc });
+    }
+  }
+  return res;
+}
+
+function getValidDmTargets(st, dmAction, selectedCells = []) {
+  const list = [];
+
+  if (dmAction === "shift") {
+    if (selectedCells.length === 0) {
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          let hasPartner = false;
+          for (let r2 = 0; r2 < ROWS && !hasPartner; r2++) {
+            for (let c2 = 0; c2 < COLS; c2++) {
+              if (isValidShiftPair(st, r, c, r2, c2)) { hasPartner = true; break; }
+            }
+          }
+          if (hasPartner) list.push({ r, c });
+        }
+      }
+    } else {
+      const f = selectedCells[0];
+      list.push(f);
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (isValidShiftPair(st, f.r, f.c, r, c)) list.push({ r, c });
+        }
+      }
+    }
+    return list;
+  }
+
+  if (dmAction === "prowl") {
+    if (selectedCells.length === 0) {
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = st.board[r][c];
+          if (cell.type !== "card" || cell.card.state !== "revealed") continue;
+          const meta = getCardMeta(cell.card.suit, cell.card.rank);
+          if (meta.isMonster && meta.kind !== "dragon" && getValidProwlDestinations(st, r, c).length > 0) {
+            list.push({ r, c });
+          }
+        }
+      }
+    } else {
+      const f = selectedCells[0];
+      list.push(f, ...getValidProwlDestinations(st, f.r, f.c));
+    }
+    return list;
+  }
+
+  if (dmAction === "rearm") {
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const cell = st.board[r][c];
+        if (cell.type !== "card") continue;
+        if (cell.card.rank !== "2" || cell.card.state !== "resolved") continue;
+        if (isTileOccupied(st, r, c)) continue;
+        if (st.dm && st.dm.lastRearmedKey === `${r},${c}`) continue;
+        list.push({ r, c });
+      }
+    }
+    return list;
+  }
+
+  if (dmAction === "cataclysm") {
+    if (selectedCells.length === 0) {
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          let hasPartner = false;
+          for (let r2 = 0; r2 < ROWS && !hasPartner; r2++) {
+            for (let c2 = 0; c2 < COLS; c2++) {
+              if (isValidCataclysmPair(st, r, c, r2, c2)) { hasPartner = true; break; }
+            }
+          }
+          if (hasPartner) list.push({ r, c });
+        }
+      }
+    } else {
+      const f = selectedCells[0];
+      list.push(f);
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (isValidCataclysmPair(st, f.r, f.c, r, c)) list.push({ r, c });
+        }
+      }
+    }
+    return list;
+  }
+
+  return list;
+}
+
+function hasDmTargetsFor(st, dmAction) {
+  return getValidDmTargets(st, dmAction, []).length > 0;
+}
+
+function handleDmTargetClick(st, r, c) {
+  const pend = st.pending;
+  const valid = getValidDmTargets(st, pend.dmAction, pend.selectedCells);
+  if (!valid.some(t => t.r === r && t.c === c)) return;
+
+  // Single-click action: Re-Arm Spike Trap
+  if (pend.dmAction === "rearm") {
+    st.board[r][c].card.state = "revealed";
+    st.dm.lastRearmedKey = `${r},${c}`;
+    st.dm.actionsTaken += 1;
+    st.turn.dmActionsLeft = 0;
+    st.pending = null;
+    recordEvent(st, "dm_rumble", r, c, [{ r, c }]);
+    addLog(st, `The Dungeon Master re-armed a Spike Trap!`, "bad");
+    return;
+  }
+
+  // Two-click actions: Shift, Prowl, Cataclysm
+  if (pend.selectedCells.length === 0) {
+    pend.selectedCells.push({ r, c });
+    return;
+  }
+
+  const first = pend.selectedCells[0];
+  if (first.r === r && first.c === c) {
+    pend.selectedCells = [];
+    return;
+  }
+
+  if (pend.dmAction === "shift") {
+    if (!isValidShiftPair(st, first.r, first.c, r, c)) return;
+    const tmp = st.board[first.r][first.c];
+    st.board[first.r][first.c] = st.board[r][c];
+    st.board[r][c] = tmp;
+    st.dm.lastRearmedKey = null;
+    st.dm.actionsTaken += 1;
+    st.turn.dmActionsLeft = 0;
+    st.pending = null;
+    recordEvent(st, "dm_rumble", r, c, [first, { r, c }]);
+    addLog(st, `Stone grinds in the dark ? the Dungeon Master shifted two hidden chambers!`, "sys");
+    return;
+  }
+
+  if (pend.dmAction === "prowl") {
+    const mCard = st.board[first.r][first.c].card;
+    const meta = getCardMeta(mCard.suit, mCard.rank);
+    const tmp = st.board[first.r][first.c];
+    st.board[first.r][first.c] = st.board[r][c];
+    st.board[r][c] = tmp;
+    st.dm.lastRearmedKey = null;
+    st.dm.actionsTaken += 1;
+    st.turn.dmActionsLeft = 0;
+    st.pending = null;
+    recordEvent(st, "dm_rumble", r, c, [first, { r, c }]);
+    addLog(st, `Wandering Monster! The ${meta.name} prowled into an adjacent corridor!`, "bad");
+    return;
+  }
+
+  if (pend.dmAction === "cataclysm") {
+    if (!isValidCataclysmPair(st, first.r, first.c, r, c)) return;
+    swapBoardRoomsWithTokens(st, first.r, first.c, r, c);
+    st.dm.blackJoker = 0;
+    st.dm.lastRearmedKey = null;
+    st.dm.actionsTaken += 1;
+    st.turn.dmActionsLeft = 0;
+    st.pending = null;
+    recordEvent(st, "joker", r, c, [first, { r, c }]);
+    addLog(st, `BLACK JOKER ? CATACLYSM! The Dungeon Master tore open the dungeon and swapped two rooms!`, "bad");
+  }
+}
+
 /* ============================================================================
-   11. ONLINE P2P (PEERJS)
+   11. ONLINE P2P (PEERJS ? 1 TO 2 GUESTS + FOG-OF-WAR SANITIZATION)
    ============================================================================ */
+function getRequiredSeats(mode) {
+  if (mode === "solo") return [0];
+  if (isDmMode(mode)) return [0, 1, 2];
+  return [0, 1];
+}
+
+function sanitizeStateForSeat(st, seat) {
+  if (!st || seat === 2) return st;
+  const clone = JSON.parse(JSON.stringify(st));
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const cell = clone.board[r][c];
+      if (cell.type === "card" && cell.card.state === "hidden") {
+        cell.card = { suit: "?", rank: "?", state: "hidden" };
+      }
+    }
+  }
+  return clone;
+}
+
+function broadcastHostState() {
+  if (net.role !== "host" || !state) return;
+  for (const entry of net.conns) {
+    if (entry.conn && entry.conn.open) {
+      entry.conn.send({ type: "STATE", state: sanitizeStateForSeat(state, entry.seat) });
+    }
+  }
+}
+
+function getTakenSeatsOnHost() {
+  const taken = new Set([net.mySeat]);
+  for (const entry of net.conns) taken.add(entry.seat);
+  return taken;
+}
+
+function renderHostRoster() {
+  const rosterEl = document.getElementById("host-roster");
+  const statusEl = document.getElementById("host-status");
+  if (!rosterEl || !statusEl) return;
+
+  const seats = getRequiredSeats(lobbyConfig.mode);
+  const neededGuests = seats.length - 1;
+  rosterEl.innerHTML = seats.map((s) => {
+    const isHostSeat = net.mySeat === s;
+    const hasGuest = net.conns.some(e => e.seat === s);
+    const filled = isHostSeat || hasGuest;
+    const tag = isHostSeat ? "HOST" : hasGuest ? "CONNECTED" : "OPEN";
+    return `
+      <div class="roster-slot ${filled ? "filled" : ""}">
+        <strong>${seatLabel(s)}</strong>
+        <span>${tag}</span>
+      </div>
+    `;
+  }).join("");
+
+  if (!net.roomCode) return;
+  if (net.conns.length >= neededGuests) {
+    statusEl.textContent = `All ${seats.length} seats filled! Click 'Enter The Dungeon'.`;
+  } else {
+    const rem = neededGuests - net.conns.length;
+    statusEl.textContent = `Room ${net.roomCode} ready ? waiting for ${rem} more player(s)...`;
+  }
+}
+
+function reassignHostSeat(newSeat) {
+  if (net.role !== "host") return;
+  const seats = getRequiredSeats(lobbyConfig.mode);
+  if (!seats.includes(newSeat)) newSeat = 0;
+
+  const prevHostSeat = net.mySeat;
+  net.mySeat = newSeat;
+  lobbyConfig.hostSeat = newSeat;
+
+  // If a connected guest was sitting in newSeat, swap them to prevHostSeat
+  const colliding = net.conns.find(e => e.seat === newSeat);
+  if (colliding) {
+    colliding.seat = prevHostSeat;
+    if (colliding.conn && colliding.conn.open) {
+      colliding.conn.send({ type: "SEAT_ASSIGNED", seat: colliding.seat, mode: lobbyConfig.mode });
+    }
+  }
+  renderHostRoster();
+}
+
 function cleanupPeer() {
   if (net.conn) { try { net.conn.close(); } catch {} }
+  for (const entry of net.conns) {
+    try { entry.conn.close(); } catch {}
+  }
   if (net.peer) { try { net.peer.destroy(); } catch {} }
-  net = { role: "local", peer: null, conn: null, roomCode: null, connected: false };
+  net = { role: "local", mySeat: 0, peer: null, conn: null, conns: [], roomCode: null, connected: false };
 }
 
 function initHostRoom() {
   cleanupPeer();
   const code = "SDD-" + (1000 + cryptoRandInt(9000));
   net.role = "host";
+  net.mySeat = isDmMode(lobbyConfig.mode) ? Number(lobbyConfig.hostSeat) : 0;
   net.roomCode = code;
+
   document.getElementById("host-room-code").textContent = code;
   document.getElementById("host-status").textContent = "Initializing P2P room...";
+  renderHostRoster();
 
   const peer = new Peer(code, {
     config: {
@@ -1732,25 +2288,58 @@ function initHostRoom() {
   net.peer = peer;
 
   peer.on("open", () => {
-    document.getElementById("host-status").textContent = `Room ready! Share code ${code} with Player 2.`;
+    renderHostRoster();
   });
 
   peer.on("connection", (conn) => {
-    net.conn = conn;
-    conn.on("open", () => {
-      net.connected = true;
-      document.getElementById("host-status").textContent = "Player 2 connected! Click 'Enter The Dungeon'.";
-      if (state) conn.send({ type: "STATE", state });
-    });
     conn.on("data", (msg) => {
-      if (msg && msg.type === "ACTION" && state) {
-        msg.action.actorIdx = 1;
+      if (!msg) return;
+
+      if (msg.type === "HELLO") {
+        const seats = getRequiredSeats(lobbyConfig.mode);
+        const taken = getTakenSeatsOnHost();
+        const openSeats = seats.filter(s => !taken.has(s));
+
+        if (openSeats.length === 0) {
+          conn.send({ type: "ROOM_FULL" });
+          setTimeout(() => { try { conn.close(); } catch {} }, 250);
+          return;
+        }
+
+        const pref = msg.preferredSeat === "auto" ? null : Number(msg.preferredSeat);
+        const assignedSeat = pref !== null && openSeats.includes(pref) ? pref : openSeats[0];
+
+        const entry = { conn, seat: assignedSeat };
+        net.conns.push(entry);
+        net.connected = net.conns.length > 0;
+        conn.send({ type: "WELCOME", seat: assignedSeat, mode: lobbyConfig.mode });
+        renderHostRoster();
+
+        if (state) {
+          conn.send({ type: "STATE", state: sanitizeStateForSeat(state, assignedSeat) });
+        }
+        return;
+      }
+
+      if (msg.type === "ACTION" && state) {
+        const entry = net.conns.find(e => e.conn === conn);
+        if (!entry) return;
+        msg.action.actorIdx = entry.seat;
         dispatchAction(msg.action);
       }
     });
+
     conn.on("close", () => {
-      net.connected = false;
-      alert("Player 2 disconnected.");
+      const idx = net.conns.findIndex(e => e.conn === conn);
+      if (idx !== -1) {
+        const dropped = net.conns.splice(idx, 1)[0];
+        net.connected = net.conns.length > 0;
+        renderHostRoster();
+        if (state && !state.gameOver) {
+          addLog(state, `${seatLabel(dropped.seat)} disconnected.`, "bad");
+          syncAndRender();
+        }
+      }
     });
   });
 
@@ -1781,20 +2370,34 @@ function joinHostRoom(rawCode) {
   peer.on("open", () => {
     const conn = peer.connect(code, { reliable: true });
     net.conn = conn;
+
     conn.on("open", () => {
       net.connected = true;
-      statusEl.textContent = "Connected! Waiting for Host to start the expedition...";
+      conn.send({ type: "HELLO", preferredSeat: lobbyConfig.joinPreferredSeat });
     });
+
     conn.on("data", (msg) => {
-      if (msg && msg.type === "STATE") {
+      if (!msg) return;
+      if (msg.type === "ROOM_FULL") {
+        statusEl.textContent = "Room is full! All seats are already taken.";
+        net.connected = false;
+        return;
+      }
+      if (msg.type === "WELCOME" || msg.type === "SEAT_ASSIGNED") {
+        net.mySeat = msg.seat;
+        statusEl.textContent = `Connected as ${seatLabel(msg.seat)}! Waiting for Host to start...`;
+        return;
+      }
+      if (msg.type === "STATE") {
         state = msg.state;
         showScreen("game-screen");
         syncAndRender();
       }
     });
+
     conn.on("close", () => {
       net.connected = false;
-      alert("Disconnected from Host.");
+      statusEl.textContent = "Disconnected from Host.";
     });
   });
 
@@ -1804,19 +2407,27 @@ function joinHostRoom(rawCode) {
 }
 
 function getLocalActorIdx() {
-  if (net.role === "host") return 0;
-  if (net.role === "guest") return 1;
-  return state ? state.currentPlayer : 0;
+  if (net.role === "host" || net.role === "guest") return net.mySeat;
+  if (!state) return 0;
+  return state.pending ? state.pending.playerIdx : state.currentPlayer;
 }
 
 function canLocalAct(expectedIdx) {
   if (!state || state.gameOver) return false;
   if (net.role === "local") return true;
-  return getLocalActorIdx() === expectedIdx;
+  return net.mySeat === expectedIdx;
+}
+
+function isDmSightActive() {
+  if (!state || !isDmMode(state)) return false;
+  if (net.role !== "local") return net.mySeat === 2;
+  if (clientFx.hotseatView === "dm") return true;
+  if (clientFx.hotseatView === "player") return false;
+  return isDmTurn(state) || Boolean(state.pending && state.pending.playerIdx === 2);
 }
 
 /* ============================================================================
-   12. VISUAL DIFF ENGINE (TRIGGERS FLIPS, COMBAT FX, DAMAGE, HEAL & SFX)
+   12. VISUAL DIFF ENGINE (FLIPS, COMBAT FX, RUMBLE TELLS, DAMAGE & HEAL SFX)
    ============================================================================ */
 function cloneSnapshot(st) {
   return JSON.parse(JSON.stringify({
@@ -1838,9 +2449,9 @@ function syncAndRender() {
   if (isNewGame) {
     clientFx.dealingGameId = state.gameId;
     clientFx.delayedResolve.clear();
+    clientFx.rumbleCells.clear();
     clientFx.animatedFateKey = null;
     clientFx.lastPlayedGameOverId = null;
-    // Deal sound stagger
     for (let i = 0; i < 10; i++) AudioEngine.playDeal(i * 0.045);
     setTimeout(() => {
       if (clientFx.dealingGameId === state?.gameId) {
@@ -1848,7 +2459,6 @@ function syncAndRender() {
       }
     }, 1100);
   } else {
-    // Detect newly flipped cards
     let flippedCount = 0;
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
@@ -1860,7 +2470,6 @@ function syncAndRender() {
           clientFx.justFlipped.add(key);
           flippedCount++;
           if (newSt === "resolved") {
-            // Let card finish flipping face-up before tilting sideways 90deg
             clientFx.delayedResolve.add(key);
             setTimeout(() => {
               clientFx.delayedResolve.delete(key);
@@ -1873,7 +2482,8 @@ function syncAndRender() {
     }
     if (flippedCount > 0) AudioEngine.playFlip();
 
-    // Detect combat / event FX
+    let shakeBoard = false;
+
     if (state.lastEvent && state.lastEvent.seq !== prevSnapshot.eventSeq) {
       const ev = state.lastEvent;
       if (ev.type === "combat_win") {
@@ -1889,11 +2499,17 @@ function syncAndRender() {
         AudioEngine.playScroll();
       } else if (ev.type === "resolve") {
         AudioEngine.playResolve();
+      } else if (ev.type === "dm_rumble") {
+        AudioEngine.playRumble();
+        shakeBoard = true;
+        triggerRumbleCells(ev.cells);
+      } else if (ev.type === "joker") {
+        AudioEngine.playJoker();
+        shakeBoard = true;
+        triggerRumbleCells(ev.cells);
       }
     }
 
-    // Detect HP damage, Shield break, and Healing per player
-    let anyDamage = false;
     for (let i = 0; i < state.players.length; i++) {
       const oldP = prevSnapshot.players[i];
       const newP = state.players[i];
@@ -1901,12 +2517,12 @@ function syncAndRender() {
       if (oldP.shield && !newP.shield) {
         AudioEngine.playShieldBreak();
         clientFx.panelFx[i] = { type: "shield", text: "BLOCKED!" };
-        anyDamage = true;
+        shakeBoard = true;
       } else if (newP.hp < oldP.hp) {
         const diff = oldP.hp - newP.hp;
         AudioEngine.playDamage();
         clientFx.panelFx[i] = { type: "dmg", text: `-${diff} HP` };
-        anyDamage = true;
+        shakeBoard = true;
       } else if (newP.hp > oldP.hp) {
         const diff = newP.hp - oldP.hp;
         AudioEngine.playHeal();
@@ -1914,7 +2530,7 @@ function syncAndRender() {
       }
     }
 
-    if (anyDamage) {
+    if (shakeBoard) {
       const stage = document.getElementById("board-stage");
       if (stage) {
         stage.classList.remove("shake");
@@ -1923,16 +2539,30 @@ function syncAndRender() {
       }
     }
 
-    // Game Over audio cue
     if (state.gameOver && clientFx.lastPlayedGameOverId !== state.gameId) {
       clientFx.lastPlayedGameOverId = state.gameId;
-      if (state.gameOver.result === "lose") AudioEngine.playDefeat();
+      const isDefeat =
+        state.gameOver.result === "lose" ||
+        (state.gameOver.result === "dm" && net.role !== "local" && net.mySeat !== 2);
+      if (isDefeat) AudioEngine.playDefeat();
       else AudioEngine.playVictory();
     }
   }
 
   prevSnapshot = cloneSnapshot(state);
   renderAll();
+}
+
+function triggerRumbleCells(cells) {
+  clientFx.rumbleCells.clear();
+  if (!Array.isArray(cells)) return;
+  for (const pos of cells) {
+    clientFx.rumbleCells.add(`${pos.r},${pos.c}`);
+  }
+  setTimeout(() => {
+    clientFx.rumbleCells.clear();
+    document.querySelectorAll(".cell.dm-rumble").forEach(el => el.classList.remove("dm-rumble"));
+  }, 1300);
 }
 
 /* ============================================================================
@@ -1954,6 +2584,7 @@ function renderAll() {
   } else {
     p2El.classList.add("hidden");
   }
+  renderDmPanel();
   renderTurnBar();
   renderDungeonGrid();
   renderLog();
@@ -1961,18 +2592,33 @@ function renderAll() {
 }
 
 function renderTopBar() {
-  const modeLabel = state.mode === "solo" ? "SOLO" : state.mode === "pve" ? "CO-OP PVE" : "COMPETITIVE PVP";
-  document.getElementById("mode-badge").textContent = modeLabel;
+  const modeLabels = {
+    solo: "SOLO",
+    pve: "CO-OP 2P",
+    pvp: "PVP 2P",
+    dm_pve: "2v1 CO-OP vs. DM",
+    dm_pvp: "1v1v1 FFA vs. DM"
+  };
+  document.getElementById("mode-badge").textContent = modeLabels[state.mode] || "SOLO";
 
   const netBadge = document.getElementById("net-badge");
   if (state.mode !== "solo") {
     netBadge.classList.remove("hidden");
     netBadge.textContent =
       net.role === "local" ? "HOTSEAT" :
-      net.role === "host" ? `HOST (${net.roomCode}) • P1 ♥` :
-      `GUEST (${net.roomCode}) • P2 ♦`;
+      `${net.role.toUpperCase()} (${net.roomCode}) ? ${seatLabel(net.mySeat)}`;
   } else {
     netBadge.classList.add("hidden");
+  }
+
+  // Hotseat DM Sight toggle (shown only in Local Hotseat 3P modes)
+  const hsWrap = document.getElementById("hotseat-view-wrap");
+  if (hsWrap) {
+    const showHs = net.role === "local" && isDmMode(state);
+    hsWrap.classList.toggle("hidden", !showHs);
+    hsWrap.querySelectorAll(".hs-view-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.hsView === clientFx.hotseatView);
+    });
   }
 
   const banner = document.getElementById("goal-banner");
@@ -1980,7 +2626,7 @@ function renderTopBar() {
   for (const g of state.goals) {
     const chip = document.createElement("span");
     chip.className = "goal-chip";
-    if (state.mode === "pvp") {
+    if (isCompetitiveMode(state)) {
       chip.textContent = g.label;
     } else {
       const prog = getGoalProgress(state, g, 0);
@@ -1988,14 +2634,16 @@ function renderTopBar() {
       if (met) chip.classList.add("done");
       if (prog === -1) chip.classList.add("failed");
       const suffix = g.type === "never_lose_hp"
-        ? (prog === -1 ? " ✗" : " ✓")
+        ? (prog === -1 ? " ?" : " ?")
         : ` (${Math.min(prog, g.target)}/${g.target})`;
       chip.textContent = g.label + suffix;
     }
     banner.appendChild(chip);
   }
 
+  // Scroll or DM Targeting Banner
   const sb = document.getElementById("scroll-banner");
+  const sbText = document.getElementById("scroll-banner-text");
   if (state.pending && state.pending.type === "SCROLL_TARGET" && canLocalAct(state.pending.playerIdx)) {
     const textMap = {
       defeat: "Defeat Scroll: Select any revealed enemy on the board (except Undead Dragon).",
@@ -2005,7 +2653,23 @@ function renderTopBar() {
         ? "Swap Scroll: Select the FIRST Dungeon Card to swap."
         : "Swap Scroll: Select the SECOND Dungeon Card to exchange positions."
     };
-    document.getElementById("scroll-banner-text").textContent = textMap[state.pending.scrollType];
+    sbText.textContent = textMap[state.pending.scrollType];
+    sb.classList.remove("hidden");
+  } else if (state.pending && state.pending.type === "DM_TARGET" && canLocalAct(2)) {
+    const picked = state.pending.selectedCells.length > 0;
+    const dmMap = {
+      shift: !picked
+        ? "Shift the Labyrinth: Select FIRST face-down room (Exit anchored; Dead Ends cannot touch Altar)."
+        : "Shift the Labyrinth: Select SECOND face-down room within 2 steps to swap.",
+      prowl: !picked
+        ? "Wandering Monster (Prowl): Select a revealed Slime, Skeleton, or Swamp Troll."
+        : "Wandering Monster (Prowl): Select an adjacent unoccupied Resolved or Cleared tile.",
+      rearm: "Re-Arm Spike Trap: Select any unoccupied Resolved Spike Trap (cannot repeat last turn's trap).",
+      cataclysm: !picked
+        ? "BLACK JOKER ? Cataclysm: Select ANY FIRST Dungeon Card on the board."
+        : "BLACK JOKER ? Cataclysm: Select ANY SECOND Dungeon Card to swap (no Dead End touching Altar)."
+    };
+    sbText.textContent = dmMap[state.pending.dmAction];
     sb.classList.remove("hidden");
   } else {
     sb.classList.add("hidden");
@@ -2027,7 +2691,7 @@ function inspectCard(rank, suit, meta) {
       <div class="card-idx br" style="${idxColor}"><span class="rk">${rank}</span><span class="st">${sym}</span></div>
     </div>
     <div class="inspector-meta">
-      <h4>${rank}${sym} — ${meta.name}</h4>
+      <h4>${rank}${sym} ? ${meta.name}</h4>
       <p>${meta.desc}</p>
     </div>
   `;
@@ -2036,21 +2700,21 @@ function inspectCard(rank, suit, meta) {
 function renderPlayerPanel(idx, elId) {
   const p = state.players[idx];
   const el = document.getElementById(elId);
-  const isActive = state.currentPlayer === idx && !state.gameOver;
+  const isActive = state.currentPlayer === idx && !state.gameOver && p.alive;
   el.classList.toggle("active-turn", isActive);
+  el.classList.toggle("eliminated", !p.alive);
 
   const sym = suitSymbol(p.suit);
   const suitCls = p.suit === "H" ? "suit-red" : "suit-blue";
   const dCls = p.suit === "D" ? "diamonds" : "";
 
-  // HP Deck (5, 4, 3, 2, A) + Optional Magic Shield (K♠)
   let hpHtml = "";
   if (p.shield) {
     hpHtml += `
-      <div class="hp-card-wrap shield-slot" title="Magic Shield (K♠): Absorbs 1 instance of HP damage">
+      <div class="hp-card-wrap shield-slot" title="Magic Shield (K?): Absorbs 1 instance of HP damage">
         <div class="hp-card-face">
           <img src="${getArtUrl("magic_shield")}" alt="Shield" onerror="sddArtFallback(this,'magic_shield')" />
-          <span class="shield-tag">K♠</span>
+          <span class="shield-tag">K?</span>
         </div>
       </div>
     `;
@@ -2070,7 +2734,6 @@ function renderPlayerPanel(idx, elId) {
     `;
   }
 
-  // Inventory Cards (J=Rusty Key, Q=Magic Rope, K=Retry Potion) with OSR Art
   const invDefs = [
     { key: "key", rank: "J", artKey: "rusty_key", name: "Rusty Key", desc: "Used to open (Resolve) a Locked Door. Single use." },
     { key: "rope", rank: "Q", artKey: "magic_rope", name: "Magic Rope", desc: "Used to Resolve a Pit Trap without taking HP damage. Single use." },
@@ -2096,29 +2759,34 @@ function renderPlayerPanel(idx, elId) {
   }).join("");
 
   let pvpGoalsHtml = "";
-  if (state.mode === "pvp") {
+  if (isCompetitiveMode(state)) {
     pvpGoalsHtml = `<div><div class="section-label">Competitive Progress</div><div class="pvp-goals-box">`;
     for (const g of state.goals) {
       const prog = getGoalProgressForPlayer(state, g, idx);
       const met = isGoalMet(state, g, idx);
       const badge = g.type === "never_lose_hp"
-        ? (prog === -1 ? "✗ Failed" : "✓ Intact")
+        ? (prog === -1 ? "? Failed" : "? Intact")
         : `${Math.min(prog, g.target)}/${g.target}`;
       pvpGoalsHtml += `<div class="goal-chip ${met ? "done" : prog === -1 ? "failed" : ""}">${g.label} (${badge})</div>`;
     }
     pvpGoalsHtml += `</div></div>`;
   }
 
-  const trophyNames = { slime: "Slime (10)", skeleton: "Skeleton (J)", troll: "Swamp Troll (Q)", dragon: "Undead Dragon (K♣)" };
+  const trophyNames = { slime: "Slime (10)", skeleton: "Skeleton (J)", troll: "Swamp Troll (Q)", dragon: "Undead Dragon (K?)" };
   const trophiesHtml = p.trophies.length
     ? p.trophies.map(t => `<span class="trophy-tag">${trophyNames[t]}</span>`).join("")
     : `<span style="color:var(--muted);font-style:italic;font-size:13px;">None claimed</span>`;
 
+  const statusBadge = !p.alive
+    ? `<span class="badge elim-badge">OUT</span>`
+    : isActive ? `<span class="badge">ACTIVE</span>` : "";
+
   el.innerHTML = `
     <div class="player-header">
       <h3 class="${suitCls}">${p.name} (${sym})</h3>
-      ${isActive ? `<span class="badge">ACTIVE</span>` : ""}
+      ${statusBadge}
     </div>
+    ${!p.alive ? `<div style="font-size:12.5px;color:#fca5a5;font-style:italic;">Eliminated: ${p.eliminatedReason || "Defeated"}</div>` : ""}
     <div>
       <div class="section-label">HP Deck (${p.hp}/5)</div>
       <div class="hp-row">${hpHtml}</div>
@@ -2133,7 +2801,7 @@ function renderPlayerPanel(idx, elId) {
     </div>
     <div class="stat-row">
       <span>Fate Deck</span>
-      <strong>6–10 ${sym}</strong>
+      <strong>6?10 ${sym}</strong>
     </div>
     <div>
       <div class="section-label">Slain Trophies</div>
@@ -2142,7 +2810,6 @@ function renderPlayerPanel(idx, elId) {
     ${pvpGoalsHtml}
   `;
 
-  // Wire inventory hover inspector
   el.querySelectorAll(".inv-card-slot").forEach(slot => {
     const def = invDefs.find(d => d.key === slot.dataset.invInspect);
     if (def) {
@@ -2150,7 +2817,6 @@ function renderPlayerPanel(idx, elId) {
     }
   });
 
-  // Trigger Damage / Heal / Shield panel animations
   const fx = clientFx.panelFx[idx];
   el.classList.remove("fx-damage", "fx-heal", "fx-shield");
   if (fx) {
@@ -2164,13 +2830,98 @@ function renderPlayerPanel(idx, elId) {
   }
 }
 
-function renderTurnBar() {
-  const p = state.players[state.currentPlayer];
-  const myTurn = canLocalAct(state.currentPlayer);
-  document.getElementById("turn-indicator").textContent = state.gameOver
-    ? "Expedition Concluded"
-    : `Turn ${state.turnNumber} — ${p.name} (${suitSymbol(p.suit)})${net.role !== "local" ? (myTurn ? " [Your Turn]" : " [Waiting...]") : ""}`;
+function renderDmPanel() {
+  const el = document.getElementById("dm-panel");
+  if (!el) return;
+  if (!isDmMode(state) || !state.dm) {
+    el.classList.add("hidden");
+    return;
+  }
+  el.classList.remove("hidden");
 
+  const dm = state.dm;
+  const active = !state.gameOver && (isDmTurn(state) || Boolean(state.pending && state.pending.playerIdx === 2));
+  el.classList.toggle("active-turn", active);
+
+  const sightStatus = isDmSightActive() ? "OMNISCIENT (X-RAY)" : "FOGGED (HERO VIEW)";
+  const winRule = state.mode === "dm_pve" ? "Kill 1 Hero / Ruin Goal" : "Total Party Kill (TPK)";
+
+  el.innerHTML = `
+    <div class="player-header">
+      <h3 class="suit-dm">Dungeon Master (??)</h3>
+      ${active ? `<span class="badge">DM TURN</span>` : ""}
+    </div>
+    <div>
+      <div class="section-label">Boss Jokers (Cap 1 Each)</div>
+      <div class="joker-grid">
+        <div class="joker-card joker-red ${dm.redJoker > 0 ? "" : "spent"}" title="Reaction: Slam after any completed Fate Check to force a fresh redraw.">
+          <span class="jk-icon">??</span>
+          <strong>Red Joker</strong>
+          <small>Wicked Fate<br>(${dm.redJoker}/1)</small>
+        </div>
+        <div class="joker-card joker-black ${dm.blackJoker > 0 ? "" : "spent"}" title="Action: Swap any 2 cards on the board (no Dead End touching Altar).">
+          <span class="jk-icon">??</span>
+          <strong>Black Joker</strong>
+          <small>Cataclysm<br>(${dm.blackJoker}/1)</small>
+        </div>
+      </div>
+    </div>
+    <div class="stat-row">
+      <span>Win Condition</span>
+      <strong style="color:#d8b4fe;font-size:12.5px;">${winRule}</strong>
+    </div>
+    <div class="stat-row">
+      <span>Board Sight</span>
+      <strong style="font-size:11.5px;color:${isDmSightActive() ? "#c084fc" : "var(--muted)"};">${sightStatus}</strong>
+    </div>
+    ${state.mode === "dm_pvp" ? `
+      <div class="stat-row">
+        <span>Eliminations</span>
+        <strong style="color:#fca5a5;">${dm.kills} / 2</strong>
+      </div>
+    ` : ""}
+  `;
+}
+
+function renderTurnBar() {
+  const dmTurn = isDmTurn(state);
+  const myTurn = canLocalAct(state.currentPlayer);
+  const turnInd = document.getElementById("turn-indicator");
+
+  if (state.gameOver) {
+    turnInd.textContent = "Expedition Concluded";
+  } else if (dmTurn) {
+    turnInd.textContent = `Turn ${state.turnNumber} ? Dungeon Master (??)${net.role !== "local" ? (myTurn ? " [Your Turn]" : " [Waiting...]") : ""}`;
+  } else {
+    const p = state.players[state.currentPlayer];
+    turnInd.textContent = `Turn ${state.turnNumber} ? ${p.name} (${suitSymbol(p.suit)})${net.role !== "local" ? (myTurn ? " [Your Turn]" : " [Waiting...]") : ""}`;
+  }
+
+  const pillsEl = document.getElementById("action-pills");
+  const playerBtns = document.getElementById("turn-buttons");
+  const dmBtns = document.getElementById("dm-turn-buttons");
+
+  if (dmTurn) {
+    pillsEl.classList.add("hidden");
+    playerBtns.classList.add("hidden");
+    dmBtns.classList.remove("hidden");
+
+    const canActDm = myTurn && !state.pending && !state.gameOver && state.turn.dmActionsLeft > 0;
+    document.getElementById("btn-dm-shift").disabled = !(canActDm && hasDmTargetsFor(state, "shift"));
+    document.getElementById("btn-dm-prowl").disabled = !(canActDm && hasDmTargetsFor(state, "prowl"));
+    document.getElementById("btn-dm-rearm").disabled = !(canActDm && hasDmTargetsFor(state, "rearm"));
+    const catBtn = document.getElementById("btn-dm-cataclysm");
+    catBtn.disabled = !(canActDm && state.dm.blackJoker > 0 && hasDmTargetsFor(state, "cataclysm"));
+    catBtn.textContent = state.dm.blackJoker > 0 ? "Black Joker: Cataclysm" : "Cataclysm (Spent)";
+    document.getElementById("btn-dm-pass").disabled = !canActDm;
+    return;
+  }
+
+  pillsEl.classList.remove("hidden");
+  playerBtns.classList.remove("hidden");
+  dmBtns.classList.add("hidden");
+
+  const p = state.players[state.currentPlayer];
   const pillRev = document.getElementById("pill-reveal");
   const pillRes = document.getElementById("pill-resolve");
   pillRev.textContent = `Reveal: ${state.turn.revealLeft}`;
@@ -2189,10 +2940,10 @@ function renderTurnBar() {
   }
 
   const btnTrade = document.getElementById("btn-trade");
-  if (state.mode === "pve") {
+  if (isCoopMode(state)) {
     btnTrade.classList.remove("hidden");
     const other = state.players[1 - state.currentPlayer];
-    const hasTradable = ["key", "rope", "retry"].some(k => p.inv[k] && !other.inv[k]);
+    const hasTradable = other && other.alive && ["key", "rope", "retry"].some(k => p.inv[k] && !other.inv[k]);
     btnTrade.disabled = !(myTurn && !state.pending && state.turn.resolveLeft > 0 && hasTradable);
   } else {
     btnTrade.classList.add("hidden");
@@ -2202,10 +2953,11 @@ function renderTurnBar() {
 }
 
 function canClickCardNormal(st, r, c, interactCost) {
-  if (interactCost === Infinity || st.pending || st.gameOver) return false;
+  if (interactCost === Infinity || st.pending || st.gameOver || isDmTurn(st)) return false;
   const cell = st.board[r][c];
   if (cell.type !== "card") return false;
   const p = st.players[st.currentPlayer];
+  if (!p || !p.alive) return false;
 
   if (interactCost > 0) {
     const requiredHp = p.shield ? Math.max(0, (interactCost - 1) * 2) : interactCost * 2;
@@ -2237,12 +2989,16 @@ function renderDungeonGrid() {
   const grid = document.getElementById("dungeon-grid");
   grid.innerHTML = "";
 
+  const dmSight = isDmSightActive();
   const myTurn = canLocalAct(state.pending ? state.pending.playerIdx : state.currentPlayer);
   const { interactCost } = computeReachability(state, state.currentPlayer);
   const isDealing = clientFx.dealingGameId === state.gameId;
 
   const isScrollTargeting = state.pending && state.pending.type === "SCROLL_TARGET" && myTurn;
   const scrollTargets = isScrollTargeting ? getValidScrollTargets(state, state.pending.scrollType) : [];
+
+  const isDmTargeting = state.pending && state.pending.type === "DM_TARGET" && canLocalAct(2);
+  const dmTargets = isDmTargeting ? getValidDmTargets(state, state.pending.dmAction, state.pending.selectedCells) : [];
 
   let dealIndex = 0;
 
@@ -2254,23 +3010,32 @@ function renderDungeonGrid() {
       div.className = "cell";
       div.dataset.pos = key;
 
+      if (clientFx.rumbleCells.has(key)) {
+        div.classList.add("dm-rumble");
+      }
+
       if (cell.type === "void") {
         div.classList.add("void");
       } else if (cell.type === "start") {
         div.classList.add("start");
-        div.innerHTML = `<span class="altar-rune">✦</span><span>ALTAR<br>(START)</span>`;
+        div.innerHTML = `<span class="altar-rune">?</span><span>ALTAR<br>(START)</span>`;
       } else if (cell.type === "empty") {
         div.classList.add("empty");
         div.textContent = "CLEARED";
+        if (isDmTargeting && dmTargets.some(t => t.r === r && t.c === c)) {
+          div.classList.add("dm-target");
+          div.onclick = () => dispatchAction({ type: "CELL_CLICK", r, c, actorIdx: getLocalActorIdx() });
+        }
       } else if (cell.type === "card") {
         const card = cell.card;
-        const meta = getCardMeta(card.suit, card.rank);
         const isHidden = card.state === "hidden";
+        const canPeekHidden = isHidden && dmSight && card.rank !== "?";
+        const meta = (!isHidden || canPeekHidden) ? getCardMeta(card.suit, card.rank) : null;
         const isResolved = card.state === "resolved" && !clientFx.delayedResolve.has(key);
         const justFlipped = clientFx.justFlipped.has(key);
 
         if (isResolved) div.classList.add("is-resolved");
-        if (!isHidden && meta.kind === "dead_end") div.classList.add("dead-end");
+        if (!isHidden && meta && meta.kind === "dead_end") div.classList.add("dead-end");
         if (isDealing) {
           div.classList.add("dealing");
           div.style.setProperty("--deal-delay", `${dealIndex * 26}ms`);
@@ -2278,9 +3043,19 @@ function renderDungeonGrid() {
         }
 
         const sym = suitSymbol(card.suit);
+        const backHtml = canPeekHidden
+          ? `<div class="card-face card-back dm-xray">
+               <span class="dm-xray-idx">${card.rank}${sym}</span>
+               <div class="dm-xray-art">
+                 <img src="${getArtUrl(meta.artKey)}" alt="${meta.name}" onerror="sddArtFallback(this,'${meta.artKey}')" />
+               </div>
+               <div class="dm-xray-label">${meta.name}</div>
+             </div>`
+          : `<div class="card-face card-back"></div>`;
+
         const frontHtml = isHidden ? "" : `
           <div class="card-idx tl"><span class="rk">${card.rank}</span><span class="st">${sym}</span></div>
-          ${card.state === "resolved" ? `<span class="resolved-seal" title="Resolved">✓</span>` : ""}
+          ${card.state === "resolved" ? `<span class="resolved-seal" title="Resolved">?</span>` : ""}
           <div class="card-art-frame">
             <img class="card-art-img" src="${getArtUrl(meta.artKey)}" alt="${meta.name}" onerror="sddArtFallback(this,'${meta.artKey}')" />
           </div>
@@ -2291,18 +3066,16 @@ function renderDungeonGrid() {
         div.innerHTML = `
           <div class="card-rotator">
             <div class="card-3d ${!isHidden ? (justFlipped ? "animate-flip" : "is-face-up") : ""}">
-              <div class="card-face card-back"></div>
+              ${backHtml}
               <div class="card-face card-front">${frontHtml}</div>
             </div>
           </div>
         `;
 
-        // Hover card inspector for any visible card
-        if (!isHidden) {
+        if (!isHidden || canPeekHidden) {
           div.addEventListener("mouseenter", () => inspectCard(card.rank, card.suit, meta));
         }
 
-        // Combat Slash / Impact FX
         if (clientFx.combatHitCell && clientFx.combatHitCell.key === key) {
           div.classList.add("combat-hit");
           if (clientFx.combatHitCell.slash) {
@@ -2312,8 +3085,15 @@ function renderDungeonGrid() {
           }
         }
 
-        // Clickable highlights
-        if (isScrollTargeting) {
+        if (isDmTargeting) {
+          if (dmTargets.some(t => t.r === r && t.c === c)) {
+            div.classList.add("dm-target");
+            if (state.pending.selectedCells.some(s => s.r === r && s.c === c)) {
+              div.classList.add("dm-selected");
+            }
+            div.onclick = () => dispatchAction({ type: "CELL_CLICK", r, c, actorIdx: getLocalActorIdx() });
+          }
+        } else if (isScrollTargeting) {
           if (scrollTargets.some(t => t.r === r && t.c === c)) {
             div.classList.add("scroll-target");
             if (state.pending.selectedCells.some(s => s.r === r && s.c === c)) {
@@ -2340,9 +3120,9 @@ function renderDungeonGrid() {
         }
       }
 
-      // Render player location tokens (outside .card-rotator so tokens stay upright)
+      // Render living player tokens (outside .card-rotator so tokens stay upright)
       if (cell.type !== "void") {
-        const occupants = state.players.filter(pl => pl.pos && pl.pos.r === r && pl.pos.c === c);
+        const occupants = state.players.filter(pl => pl.alive && pl.pos && pl.pos.r === r && pl.pos.c === c);
         if (occupants.length > 0) {
           const stack = document.createElement("div");
           stack.className = "token-layer";
@@ -2351,7 +3131,7 @@ function renderDungeonGrid() {
             const tok = document.createElement("div");
             const isAct = state.currentPlayer === pl.idx && !state.gameOver;
             tok.className = `player-token ${pl.idx === 0 ? "p1-token" : "p2-token"} ${isAct ? "active-token" : ""}`;
-            tok.textContent = state.players.length > 1 ? `P${pl.idx + 1}` : "♥";
+            tok.textContent = state.players.length > 1 ? `P${pl.idx + 1}` : "?";
 
             if (isUnresolvedPit(cell) && pl.pitSide) {
               tok.classList.add("on-pit-ledge");
@@ -2361,7 +3141,7 @@ function renderDungeonGrid() {
               else if (dr === 1) tok.classList.add("ledge-bottom");
               else if (dc === -1) tok.classList.add("ledge-left");
               else if (dc === 1) tok.classList.add("ledge-right");
-              tok.title = `${pl.name} is on the far ledge of this Pit Trap — retreating back across costs -2 HP`;
+              tok.title = `${pl.name} is on the far ledge of this Pit Trap ? retreating back across costs -2 HP`;
             } else {
               tok.title = `${pl.name} (${suitSymbol(pl.suit)}) is here`;
             }
@@ -2386,12 +3166,11 @@ function renderLog() {
 }
 
 /* ============================================================================
-   14. FATE CARD PIP GENERATOR & MODALS (WITH SHUFFLE -> 3D FLIP SEQUENCE)
+   14. FATE CARD PIP GENERATOR & MODALS (INCLUDING DM JOKERS & BLOOD HARVEST)
    ============================================================================ */
 function buildFateCardFaceHtml(val, suit) {
   const sym = suitSymbol(suit);
   const dCls = suit === "D" ? "diamonds" : "";
-  // Authentic pip grid for 6, 7, 8, 9, 10
   let pipsHtml = "";
   const centerIdx = val === 7 ? [2] : val === 9 ? [4] : [];
   for (let i = 0; i < val; i++) {
@@ -2427,8 +3206,8 @@ function renderModal() {
       <p>Reaching this room requires crossing <strong>${pitCost} unresolved Pit Trap(s)</strong>.
       ${p.shield
         ? (pitCost === 1
-          ? "Your <strong>Magic Shield (K♠)</strong> will absorb the hit and shatter (0 HP lost)."
-          : `Your <strong>Magic Shield (K♠)</strong> absorbs the first pit, then you suffer <strong>-${hpLoss} HP</strong> (${p.hp - hpLoss}/5 HP remaining).`)
+          ? "Your <strong>Magic Shield (K?)</strong> will absorb the hit and shatter (0 HP lost)."
+          : `Your <strong>Magic Shield (K?)</strong> absorbs the first pit, then you suffer <strong>-${hpLoss} HP</strong> (${p.hp - hpLoss}/5 HP remaining).`)
         : `You will suffer <strong>-${hpLoss} HP</strong> (${p.hp - hpLoss}/5 HP remaining).`}</p>
       <div class="modal-actions">
         <button class="btn" id="m-pit-cancel">Cancel</button>
@@ -2447,15 +3226,16 @@ function renderModal() {
   if (state.gameOver) {
     clearFateTimers();
     overlay.classList.remove("hidden");
-    const isWin = state.gameOver.result !== "lose";
+    const isGood = state.gameOver.result !== "lose" && state.gameOver.result !== "dm";
     const title =
       state.gameOver.result === "win" ? "VICTORY!" :
-      state.gameOver.result === "p1" ? "PLAYER 1 (♥) WINS!" :
-      state.gameOver.result === "p2" ? "PLAYER 2 (♦) WINS!" :
+      state.gameOver.result === "p1" ? "PLAYER 1 (?) WINS!" :
+      state.gameOver.result === "p2" ? "PLAYER 2 (?) WINS!" :
+      state.gameOver.result === "dm" ? "DUNGEON MASTER WINS!" :
       "EXPEDITION FAILED";
     box.innerHTML = `
       <h2>${title}</h2>
-      <div class="outcome-box show ${isWin ? "good" : "bad"}">${state.gameOver.reason}</div>
+      <div class="outcome-box show ${isGood ? "good" : "bad"}">${state.gameOver.reason}</div>
       <div class="modal-actions">
         ${net.role !== "guest" ? `<button class="btn primary" id="m-play-again">New Expedition</button>` : ""}
         <button class="btn" id="m-back-lobby">Return to Lobby</button>
@@ -2465,9 +3245,7 @@ function renderModal() {
     if (againBtn) {
       againBtn.onclick = () => {
         state = createNewGame(lobbyConfig);
-        if (net.role === "host" && net.conn && net.connected) {
-          net.conn.send({ type: "STATE", state });
-        }
+        if (net.role === "host") broadcastHostState();
         syncAndRender();
       };
     }
@@ -2480,18 +3258,76 @@ function renderModal() {
     return;
   }
 
-  // 3. Pending State Modals
+  // 3. Pending Modals
   const pend = state.pending;
-  if (!pend || pend.type === "SCROLL_TARGET") {
+  if (!pend || pend.type === "SCROLL_TARGET" || pend.type === "DM_TARGET") {
     clearFateTimers();
     overlay.classList.add("hidden");
     return;
   }
 
   const canAct = canLocalAct(pend.playerIdx);
-  const actor = state.players[pend.playerIdx];
+  const actor = pend.playerIdx < 2 ? state.players[pend.playerIdx] : { name: "Dungeon Master", suit: "J" };
   overlay.classList.remove("hidden");
 
+  // DM RED JOKER REACTION
+  if (pend.type === "DM_RED_JOKER_PROMPT") {
+    clearFateTimers();
+    const fc = pend.fateCheck;
+    const roller = state.players[fc.playerIdx];
+    box.innerHTML = `
+      <h2>?? DM Reaction ? Wicked Fate (Red Joker)</h2>
+      <p><strong>${roller.name} (${suitSymbol(roller.suit)})</strong> finished <em>${fc.title}</em>:</p>
+      <div class="fate-stage">
+        <div class="fate-drawn-row">${fc.drawn.map(v => `<div class="fate-card-3d revealed">${buildFateCardFaceHtml(v, roller.suit)}</div>`).join("")}</div>
+      </div>
+      <div class="outcome-box show ${fc.isSuccess ? "good" : "bad"}">${fc.outcomeText}</div>
+      <div class="modal-actions">
+        ${!canAct ? `<p style="margin:0;">Waiting for the Dungeon Master (Red Joker ready)...</p>` : `
+          <button class="btn" id="m-rj-pass">Let Fate Stand</button>
+          <button class="btn joker-btn" id="m-rj-use">Slam Red Joker ? Force Redraw!</button>
+        `}
+      </div>
+    `;
+    if (canAct) {
+      document.getElementById("m-rj-pass").onclick = () =>
+        dispatchAction({ type: "DM_RED_JOKER_PASS", actorIdx: getLocalActorIdx() });
+      document.getElementById("m-rj-use").onclick = () =>
+        dispatchAction({ type: "DM_RED_JOKER_USE", actorIdx: getLocalActorIdx() });
+    }
+    return;
+  }
+
+  // DM BLOOD HARVEST (RECHARGE 1 SPENT JOKER ON KILL IN 1v1v1)
+  if (pend.type === "DM_BLOOD_HARVEST") {
+    clearFateTimers();
+    const dm = state.dm;
+    box.innerHTML = `
+      <h2>?? Blood Harvest ? Recharge 1 Joker</h2>
+      <p><strong>${pend.victimName}</strong> has been eliminated! Choose 1 spent Joker to replenish (max cap 1 each):</p>
+      ${!canAct ? `<p>Waiting for the Dungeon Master to claim Blood Harvest...</p>` : `
+        <div class="shop-list">
+          <button class="shop-btn" id="m-bh-red" ${dm.redJoker >= 1 ? "disabled" : ""}>
+            <strong>Red Joker ? Wicked Fate (${dm.redJoker}/1)</strong>
+            <small>${dm.redJoker >= 1 ? "Already at max cap (1/1)" : "Recharge to force a Fate Check redraw."}</small>
+          </button>
+          <button class="shop-btn" id="m-bh-black" ${dm.blackJoker >= 1 ? "disabled" : ""}>
+            <strong>Black Joker ? Cataclysm (${dm.blackJoker}/1)</strong>
+            <small>${dm.blackJoker >= 1 ? "Already at max cap (1/1)" : "Recharge to swap any 2 rooms on the board."}</small>
+          </button>
+        </div>
+      `}
+    `;
+    if (canAct) {
+      const rBtn = document.getElementById("m-bh-red");
+      const bBtn = document.getElementById("m-bh-black");
+      if (rBtn) rBtn.onclick = () => dispatchAction({ type: "DM_BLOOD_HARVEST_PICK", joker: "red", actorIdx: getLocalActorIdx() });
+      if (bBtn) bBtn.onclick = () => dispatchAction({ type: "DM_BLOOD_HARVEST_PICK", joker: "black", actorIdx: getLocalActorIdx() });
+    }
+    return;
+  }
+
+  // FATE CHECK MODAL
   if (pend.type === "FATE_CHECK") {
     const fateKey = `${pend.checkId}_${pend.attempt}`;
     const needsAnim = clientFx.animatedFateKey !== fateKey;
@@ -2503,8 +3339,8 @@ function renderModal() {
       AudioEngine.playShuffleBurst();
 
       box.innerHTML = `
-        <h2>${pend.title}</h2>
-        <p style="margin-bottom:4px;font-size:14px;color:var(--muted);">${actor.name} (${suitSymbol(actor.suit)}) — Shuffling 5-card Fate Deck...</p>
+        <h2>${pend.title}${pend.dmReacted ? " (Wicked Fate Redraw!)" : ""}</h2>
+        <p style="margin-bottom:4px;font-size:14px;color:var(--muted);">${actor.name} (${suitSymbol(actor.suit)}) ? Shuffling 5-card Fate Deck...</p>
         <div id="fate-stage" class="fate-stage">
           <div class="fate-shuffle-deck">
             <div class="shuffle-dummy"></div>
@@ -2512,7 +3348,7 @@ function renderModal() {
             <div class="shuffle-dummy"></div>
             <div class="shuffle-dummy"></div>
           </div>
-          <div class="shuffle-caption">Shuffling Fate Deck (6–10)</div>
+          <div class="shuffle-caption">Shuffling Fate Deck (6?10)</div>
         </div>
         <div id="fate-outcome" class="outcome-box ${pend.isSuccess ? "good" : "bad"}">${pend.outcomeText}</div>
         <div id="fate-actions" class="modal-actions" style="visibility:hidden;">
@@ -2523,7 +3359,6 @@ function renderModal() {
         </div>
       `;
 
-      // Step 2: Present face-down drawn card(s), then 3D flip
       const t1 = setTimeout(() => {
         const stage = document.getElementById("fate-stage");
         if (!stage) return;
@@ -2551,9 +3386,8 @@ function renderModal() {
 
       clientFx.fateTimers.push(t1);
     } else if (clientFx.fateAnimDone) {
-      // Already animated (e.g. re-render): display final revealed state cleanly
       box.innerHTML = `
-        <h2>${pend.title}</h2>
+        <h2>${pend.title}${pend.dmReacted ? " (Wicked Fate Redraw!)" : ""}</h2>
         <div class="fate-stage">
           <div class="fate-drawn-row">${pend.drawn.map(v => `<div class="fate-card-3d revealed">${buildFateCardFaceHtml(v, actor.suit)}</div>`).join("")}</div>
         </div>
@@ -2655,15 +3489,17 @@ function renderModal() {
       <h2>Choose Health Scroll Target (+2 HP)</h2>
       ${!canAct ? `<p>Waiting for ${actor.name}...</p>` : `
         <div class="modal-actions">
-          <button class="btn primary" id="m-hs-0">Heal Player 1 (${state.players[0].hp}/5 HP)</button>
-          <button class="btn primary" id="m-hs-1">Heal Player 2 (${state.players[1].hp}/5 HP)</button>
+          ${state.players[0].alive ? `<button class="btn primary" id="m-hs-0">Heal Player 1 (${state.players[0].hp}/5 HP)</button>` : ""}
+          ${state.players[1].alive ? `<button class="btn primary" id="m-hs-1">Heal Player 2 (${state.players[1].hp}/5 HP)</button>` : ""}
           <button class="btn" id="m-hs-cancel">Cancel</button>
         </div>
       `}
     `;
     if (canAct) {
-      document.getElementById("m-hs-0").onclick = () => dispatchAction({ type: "HEALTH_SCROLL_APPLY", targetIdx: 0, actorIdx: getLocalActorIdx() });
-      document.getElementById("m-hs-1").onclick = () => dispatchAction({ type: "HEALTH_SCROLL_APPLY", targetIdx: 1, actorIdx: getLocalActorIdx() });
+      const b0 = document.getElementById("m-hs-0");
+      const b1 = document.getElementById("m-hs-1");
+      if (b0) b0.onclick = () => dispatchAction({ type: "HEALTH_SCROLL_APPLY", targetIdx: 0, actorIdx: getLocalActorIdx() });
+      if (b1) b1.onclick = () => dispatchAction({ type: "HEALTH_SCROLL_APPLY", targetIdx: 1, actorIdx: getLocalActorIdx() });
       document.getElementById("m-hs-cancel").onclick = () => dispatchAction({ type: "CANCEL_SCROLL", actorIdx: getLocalActorIdx() });
     }
     return;
@@ -2706,7 +3542,7 @@ function wireFateButtons(canAct) {
 }
 
 /* ============================================================================
-   15. AUDIO CONTROLS & LOBBY WIRING
+   15. AUDIO, FULLSCREEN, HOTSEAT VIEW & LOBBY WIRING
    ============================================================================ */
 function syncAudioButtons() {
   const sfxText = `SFX: ${AudioEngine.isSfxOn() ? "ON" : "OFF"}`;
@@ -2749,7 +3585,7 @@ function initLobbyUI() {
   for (const [code, goals] of Object.entries(GOAL_PRESETS)) {
     const opt = document.createElement("option");
     opt.value = code;
-    opt.textContent = `[${code}] ${goals.map(g => g.label).join(" • ")}`;
+    opt.textContent = `[${code}] ${goals.map(g => g.label).join(" ? ")}`;
     select.appendChild(opt);
   }
   select.onchange = () => { lobbyConfig.goalPreset = select.value; };
@@ -2760,7 +3596,19 @@ function initLobbyUI() {
       document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
       lobbyConfig.mode = btn.dataset.mode;
+      if (!isDmMode(lobbyConfig.mode)) {
+        lobbyConfig.hostSeat = 0;
+        const hrs = document.getElementById("host-role-select");
+        if (hrs) hrs.value = "0";
+      }
       updateLobbyVisibility();
+      if (lobbyConfig.conn === "host" && lobbyConfig.mode !== "solo") {
+        if (!net.peer) initHostRoom();
+        else {
+          if (!isDmMode(lobbyConfig.mode) && net.mySeat === 2) reassignHostSeat(0);
+          renderHostRoster();
+        }
+      }
     };
   });
 
@@ -2779,6 +3627,16 @@ function initLobbyUI() {
   document.getElementById("first-player-select").onchange = (e) => {
     lobbyConfig.firstPlayer = e.target.value;
   };
+  document.getElementById("dm-goal-scale-select").onchange = (e) => {
+    lobbyConfig.dmGoalScale = e.target.value;
+  };
+  document.getElementById("host-role-select").onchange = (e) => {
+    lobbyConfig.hostSeat = Number(e.target.value);
+    if (net.role === "host") reassignHostSeat(lobbyConfig.hostSeat);
+  };
+  document.getElementById("join-role-select").onchange = (e) => {
+    lobbyConfig.joinPreferredSeat = e.target.value;
+  };
 
   document.getElementById("btn-copy-code").onclick = () => {
     if (net.roomCode) navigator.clipboard.writeText(net.roomCode);
@@ -2791,43 +3649,60 @@ function initLobbyUI() {
 
   document.getElementById("btn-start-game").onclick = () => {
     AudioEngine.unlock();
-    if (lobbyConfig.mode !== "solo" && lobbyConfig.conn === "host" && !net.connected) {
-      alert("Waiting for Player 2 to connect to your Room Code before starting.");
+    const neededGuests = getRequiredSeats(lobbyConfig.mode).length - 1;
+    if (lobbyConfig.mode !== "solo" && lobbyConfig.conn === "host" && net.conns.length < neededGuests) {
+      alert(`Waiting for ${neededGuests - net.conns.length} more player(s) to join your Room Code before starting.`);
       return;
     }
     if (lobbyConfig.mode === "solo" || lobbyConfig.conn === "local") {
       cleanupPeer();
       net.role = "local";
+      net.mySeat = 0;
     }
     prevSnapshot = null;
+    clientFx.hotseatView = "auto";
     state = createNewGame(lobbyConfig);
-    if (net.role === "host" && net.conn && net.connected) {
-      net.conn.send({ type: "STATE", state });
-    }
+    if (net.role === "host") broadcastHostState();
     showScreen("game-screen");
     syncAndRender();
   };
 
-  // In-game controls
+  // Player controls
   document.getElementById("btn-end-turn").onclick = () =>
     dispatchAction({ type: "END_TURN", actorIdx: getLocalActorIdx() });
-
   document.getElementById("btn-merchant").onclick = () =>
     dispatchAction({ type: "OPEN_MERCHANT", actorIdx: getLocalActorIdx() });
-
   document.getElementById("btn-trade").onclick = () =>
     dispatchAction({ type: "OPEN_TRADE", actorIdx: getLocalActorIdx() });
-
   document.getElementById("btn-cancel-scroll").onclick = () =>
     dispatchAction({ type: "CANCEL_SCROLL", actorIdx: getLocalActorIdx() });
-
   document.getElementById("btn-forfeit").onclick = () => {
     if (confirm("Are you sure you want to forfeit this expedition?")) {
       dispatchAction({ type: "FORFEIT", actorIdx: getLocalActorIdx() });
     }
   };
 
-  // Audio toggles
+  // DM Turn controls
+  document.getElementById("btn-dm-shift").onclick = () =>
+    dispatchAction({ type: "DM_START_ACTION", dmAction: "shift", actorIdx: getLocalActorIdx() });
+  document.getElementById("btn-dm-prowl").onclick = () =>
+    dispatchAction({ type: "DM_START_ACTION", dmAction: "prowl", actorIdx: getLocalActorIdx() });
+  document.getElementById("btn-dm-rearm").onclick = () =>
+    dispatchAction({ type: "DM_START_ACTION", dmAction: "rearm", actorIdx: getLocalActorIdx() });
+  document.getElementById("btn-dm-cataclysm").onclick = () =>
+    dispatchAction({ type: "DM_START_ACTION", dmAction: "cataclysm", actorIdx: getLocalActorIdx() });
+  document.getElementById("btn-dm-pass").onclick = () =>
+    dispatchAction({ type: "DM_PASS", actorIdx: getLocalActorIdx() });
+
+  // Hotseat testing view switcher
+  document.querySelectorAll(".hs-view-btn").forEach(btn => {
+    btn.onclick = () => {
+      clientFx.hotseatView = btn.dataset.hsView;
+      renderAll();
+    };
+  });
+
+  // Audio & Fullscreen toggles
   ["btn-sfx", "btn-lobby-sfx"].forEach(id => {
     document.getElementById(id).onclick = () => { AudioEngine.toggleSfx(); syncAudioButtons(); };
   });
@@ -2850,10 +3725,15 @@ function initLobbyUI() {
 
 function updateLobbyVisibility() {
   const isMP = lobbyConfig.mode !== "solo";
+  const isDM = isDmMode(lobbyConfig.mode);
   document.getElementById("mp-options").classList.toggle("hidden", !isMP);
-  document.getElementById("pve-first-row").classList.toggle("hidden", !(lobbyConfig.mode === "pve" && lobbyConfig.conn !== "join"));
+  document.getElementById("dm-goal-scale-row").classList.toggle("hidden", !(lobbyConfig.mode === "dm_pve" && lobbyConfig.conn !== "join"));
+  document.getElementById("pve-first-row").classList.toggle("hidden", !(isCoopMode(lobbyConfig.mode) && lobbyConfig.conn !== "join"));
   document.getElementById("host-room-box").classList.toggle("hidden", !(isMP && lobbyConfig.conn === "host"));
+  document.getElementById("host-role-wrap").classList.toggle("hidden", !(isDM && lobbyConfig.conn === "host"));
+  document.getElementById("host-roster").classList.toggle("hidden", !(isMP && lobbyConfig.conn === "host"));
   document.getElementById("join-room-box").classList.toggle("hidden", !(isMP && lobbyConfig.conn === "join"));
+  document.getElementById("join-role-wrap").classList.toggle("hidden", !(isDM && lobbyConfig.conn === "join"));
   document.getElementById("goal-select-section").classList.toggle("hidden", isMP && lobbyConfig.conn === "join");
   document.getElementById("btn-start-game").classList.toggle("hidden", isMP && lobbyConfig.conn === "join");
 }
