@@ -550,6 +550,8 @@ function createPlayer(idx) {
     idx,
     name: idx === 0 ? "Player 1" : "Player 2",
     suit: idx === 0 ? "H" : "D",
+    pos: { r: START_POS.r, c: START_POS.c },
+    pitSide: null,
     hp: 5,
     shield: false,
     inv: { key: false, rope: false, retry: false },
@@ -669,8 +671,22 @@ function recordEvent(st, type, r = -1, c = -1) {
 }
 
 /* ============================================================================
-   7. PATHFINDING & REACHABILITY (SECRET PASSAGES + PIT TRAP CROSSING)
+   7. PATHFINDING & REACHABILITY (STRICT TOKEN + PIT LEDGE + SECRET PASSAGES)
    ============================================================================ */
+function isUnresolvedPit(cell) {
+  return Boolean(cell && cell.type === "card" && cell.card.rank === "3" && cell.card.state === "revealed");
+}
+
+function isPassableCell(cell) {
+  return Boolean(
+    cell && (
+      cell.type === "start" ||
+      cell.type === "empty" ||
+      (cell.type === "card" && cell.card.state === "resolved")
+    )
+  );
+}
+
 function getSecretPassagePositions(st) {
   const pos = [];
   for (let r = 0; r < ROWS; r++) {
@@ -684,10 +700,48 @@ function getSecretPassagePositions(st) {
   return pos;
 }
 
-function computeReachability(st) {
+function placePlayerAtTarget(st, pIdx, r, c, approachPos) {
+  const p = st.players[pIdx];
+  if (isPassableCell(st.board[r][c])) {
+    p.pos = { r, c };
+    p.pitSide = null;
+  } else if (approachPos) {
+    p.pos = { r: approachPos.r, c: approachPos.c };
+    p.pitSide = isUnresolvedPit(st.board[approachPos.r][approachPos.c]) ? { r, c } : null;
+  }
+}
+
+function computeReachability(st, pIdx = st.currentPlayer) {
+  const p = st.players[pIdx];
+  const startPos = p.pos || START_POS;
+  const startCell = st.board[startPos.r][startPos.c];
+  const onPit = isUnresolvedPit(startCell);
+
+  // Only honor pitSide if player is still on an unresolved Pit and pitSide is orthogonally adjacent
+  const activePitSide =
+    onPit &&
+    p.pitSide &&
+    Math.abs(startPos.r - p.pitSide.r) + Math.abs(startPos.c - p.pitSide.c) === 1
+      ? p.pitSide
+      : null;
+
   const standCost = Array.from({ length: ROWS }, () => Array(COLS).fill(Infinity));
-  const pq = [{ r: START_POS.r, c: START_POS.c, cost: 0 }];
-  standCost[START_POS.r][START_POS.c] = 0;
+  const pq = [];
+
+  if (onPit) {
+    // Retreating back across the unresolved pit to reach any other side costs 1 pit pass (-2 HP)
+    standCost[startPos.r][startPos.c] = 1;
+    pq.push({ r: startPos.r, c: startPos.c, cost: 1 });
+
+    // If the tile directly in front of the pit ledge is now passable, stepping onto it is free
+    if (activePitSide && isPassableCell(st.board[activePitSide.r][activePitSide.c])) {
+      standCost[activePitSide.r][activePitSide.c] = 0;
+      pq.push({ r: activePitSide.r, c: activePitSide.c, cost: 0 });
+    }
+  } else {
+    standCost[startPos.r][startPos.c] = 0;
+    pq.push({ r: startPos.r, c: startPos.c, cost: 0 });
+  }
 
   const secrets = getSecretPassagePositions(st);
   const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
@@ -710,12 +764,11 @@ function computeReachability(st) {
     for (const nb of neighbors) {
       const cell = st.board[nb.r][nb.c];
       if (cell.type === "void") continue;
+
       let stepCost = Infinity;
-      if (cell.type === "start" || cell.type === "empty") stepCost = 0;
-      else if (cell.type === "card") {
-        if (cell.card.state === "resolved") stepCost = 0;
-        else if (cell.card.state === "revealed" && cell.card.rank === "3") stepCost = 1;
-      }
+      if (isPassableCell(cell)) stepCost = 0;
+      else if (isUnresolvedPit(cell)) stepCost = 1;
+
       if (stepCost < Infinity && cur.cost + stepCost < standCost[nb.r][nb.c]) {
         standCost[nb.r][nb.c] = cur.cost + stepCost;
         pq.push({ r: nb.r, c: nb.c, cost: standCost[nb.r][nb.c] });
@@ -724,26 +777,46 @@ function computeReachability(st) {
   }
 
   const interactCost = Array.from({ length: ROWS }, () => Array(COLS).fill(Infinity));
+  const approachFrom = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       const cell = st.board[r][c];
       if (cell.type === "void") continue;
-      const passable = cell.type === "start" || cell.type === "empty" || (cell.type === "card" && cell.card.state === "resolved");
-      if (passable) {
+
+      if (isPassableCell(cell)) {
         interactCost[r][c] = standCost[r][c];
+        approachFrom[r][c] = { r, c };
       } else {
         let best = Infinity;
+        let bestNb = null;
         for (const [dr, dc] of dirs) {
           const nr = r + dr, nc = c + dc;
           if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
-            if (standCost[nr][nc] < best) best = standCost[nr][nc];
+            if (standCost[nr][nc] < best) {
+              best = standCost[nr][nc];
+              bestNb = { r: nr, c: nc };
+            }
           }
         }
         interactCost[r][c] = best;
+        approachFrom[r][c] = bestNb;
       }
     }
   }
-  return { standCost, interactCost };
+
+  // Strict pit-ledge overrides: free to resolve the pit you're standing at,
+  // and free to interact with the blocked room directly in front of your ledge.
+  if (onPit) {
+    interactCost[startPos.r][startPos.c] = 0;
+    approachFrom[startPos.r][startPos.c] = { r: startPos.r, c: startPos.c };
+    if (activePitSide && !isPassableCell(st.board[activePitSide.r][activePitSide.c])) {
+      interactCost[activePitSide.r][activePitSide.c] = 0;
+      approachFrom[activePitSide.r][activePitSide.c] = { r: startPos.r, c: startPos.c };
+    }
+  }
+
+  return { standCost, interactCost, approachFrom };
 }
 
 /* ============================================================================
@@ -1024,14 +1097,15 @@ function processAction(st, action) {
       const cell = st.board[r][c];
       if (cell.type !== "card") return;
 
-      const { interactCost } = computeReachability(st);
+      const { interactCost, approachFrom } = computeReachability(st, pIdx);
       const pitCrosses = interactCost[r][c];
+      const approach = approachFrom[r][c];
       if (pitCrosses === Infinity) return;
 
       if (pitCrosses > 0) {
         if (!pitConfirmed) return;
-        const hpCost = pitCrosses * 2;
-        if (!p.shield && p.hp < hpCost) return;
+        const requiredHp = p.shield ? Math.max(0, (pitCrosses - 1) * 2) : pitCrosses * 2;
+        if (p.hp < requiredHp) return;
         addLog(st, `${p.name} forced passage across ${pitCrosses} unresolved Pit Trap(s).`, "bad");
         for (let i = 0; i < pitCrosses; i++) {
           applyDamage(st, pIdx, 2, "pit");
@@ -1044,6 +1118,7 @@ function processAction(st, action) {
         if (st.turn.revealLeft <= 0) return;
         st.turn.revealLeft -= 1;
         revealCardAt(st, pIdx, r, c, false);
+        placePlayerAtTarget(st, pIdx, r, c, approach);
         return;
       }
 
@@ -1052,6 +1127,7 @@ function processAction(st, action) {
       // MERCHANT SHOP AT START OF TURN
       if (cell.card.state === "resolved" && meta.kind === "merchant") {
         if (st.turn.revealLeft === 1 && st.turn.resolveLeft === 1 && p.gems >= 1) {
+          placePlayerAtTarget(st, pIdx, r, c, approach);
           st.pending = { type: "MERCHANT_SHOP", playerIdx: pIdx };
         }
         return;
@@ -1068,6 +1144,7 @@ function processAction(st, action) {
           p.inv.key = false;
           cell.card.state = "resolved";
           p.stats.doorsOpened += 1;
+          placePlayerAtTarget(st, pIdx, r, c, approach);
           recordEvent(st, "unlock", r, c);
           addLog(st, `${p.name} used a Rusty Key to unlock the Locked Door.`, "good");
           return;
@@ -1078,17 +1155,20 @@ function processAction(st, action) {
           p.inv.rope = false;
           cell.card.state = "resolved";
           p.stats.ropeUsed += 1;
+          placePlayerAtTarget(st, pIdx, r, c, approach);
           recordEvent(st, "resolve", r, c);
           addLog(st, `${p.name} laid down a Magic Rope to resolve the Pit Trap.`, "good");
           return;
         }
         if (meta.kind === "spike") {
           st.turn.resolveLeft -= 1;
+          placePlayerAtTarget(st, pIdx, r, c, approach);
           startFateCheck(st, pIdx, "spike", r, c);
           return;
         }
         if (meta.isMonster) {
           st.turn.resolveLeft -= 1;
+          placePlayerAtTarget(st, pIdx, r, c, approach);
           startFateCheck(st, pIdx, meta.kind, r, c);
           return;
         }
@@ -1098,11 +1178,13 @@ function processAction(st, action) {
       if (cell.card.state === "resolved") {
         if (meta.kind === "chest") {
           st.turn.resolveLeft -= 1;
+          placePlayerAtTarget(st, pIdx, r, c, approach);
           startFateCheck(st, pIdx, "chest", r, c);
           return;
         }
         if (meta.kind === "fountain") {
           st.turn.resolveLeft -= 1;
+          placePlayerAtTarget(st, pIdx, r, c, approach);
           startFateCheck(st, pIdx, "fountain", r, c);
           return;
         }
@@ -1110,6 +1192,7 @@ function processAction(st, action) {
           st.turn.resolveLeft -= 1;
           p.gems += 1;
           st.board[r][c] = { type: "empty" };
+          placePlayerAtTarget(st, pIdx, r, c, approach);
           recordEvent(st, "gem", r, c);
           addLog(st, `${p.name} picked up a Gem from the dungeon floor (Total: ${p.gems}).`, "good");
           return;
@@ -1118,6 +1201,7 @@ function processAction(st, action) {
           st.turn.resolveLeft -= 1;
           p.shield = true;
           st.board[r][c] = { type: "empty" };
+          placePlayerAtTarget(st, pIdx, r, c, approach);
           recordEvent(st, "resolve", r, c);
           addLog(st, `${p.name} equipped the Magic Shield (K♠)!`, "good");
           return;
@@ -1126,6 +1210,7 @@ function processAction(st, action) {
           st.turn.resolveLeft -= 1;
           p.trophies.push(meta.kind);
           st.board[r][c] = { type: "empty" };
+          placePlayerAtTarget(st, pIdx, r, c, approach);
           recordEvent(st, "gem", r, c);
           addLog(st, `${p.name} claimed the slain ${meta.name} trophy.`, "good");
           return;
@@ -1413,12 +1498,18 @@ function resolveFateCheckOutcome(st, fc) {
     st.board[fc.r][fc.c].card.state = "resolved";
     p.stats.spikeResolved += 1;
     if (fc.isSuccess) {
+      p.pos = { r: fc.r, c: fc.c };
+      p.pitSide = null;
       recordEvent(st, "resolve", fc.r, fc.c);
       addLog(st, `${p.name} disarmed the Spike Trap (${fc.drawn.join("+")}=${fc.sum}).`, "good");
     } else {
       recordEvent(st, "combat_fail", fc.r, fc.c);
       addLog(st, `${p.name} triggered the Spike Trap (${fc.drawn.join("+")}=${fc.sum})!`, "bad");
       applyDamage(st, fc.playerIdx, 2, "spike");
+      if (p.hp > 0) {
+        p.pos = { r: fc.r, c: fc.c };
+        p.pitSide = null;
+      }
     }
     return;
   }
@@ -1488,6 +1579,8 @@ function resolveFateCheckOutcome(st, fc) {
   const meta = getCardMeta(card.suit, card.rank);
   if (fc.isSuccess) {
     card.state = "resolved";
+    p.pos = { r: fc.r, c: fc.c };
+    p.pitSide = null;
     if (fc.sourceType === "slime") p.stats.resolveSlime += 1;
     recordEvent(st, "combat_win", fc.r, fc.c);
     addLog(st, `${p.name} defeated the ${meta.name} (drew ${fc.drawn[0]})!`, "good");
@@ -1554,6 +1647,22 @@ function handleScrollTargetClick(st, r, c) {
     const tmp = st.board[first.r][first.c];
     st.board[first.r][first.c] = st.board[r][c];
     st.board[r][c] = tmp;
+
+    for (const pl of st.players) {
+      if (pl.pos.r === first.r && pl.pos.c === first.c) {
+        pl.pos = { r, c };
+      } else if (pl.pos.r === r && pl.pos.c === c) {
+        pl.pos = { r: first.r, c: first.c };
+      }
+      if (
+        pl.pitSide &&
+        (!isUnresolvedPit(st.board[pl.pos.r][pl.pos.c]) ||
+          Math.abs(pl.pos.r - pl.pitSide.r) + Math.abs(pl.pos.c - pl.pitSide.c) !== 1)
+      ) {
+        pl.pitSide = null;
+      }
+    }
+
     p.gems -= 1;
     st.turn.resolveLeft -= 1;
     p.stats.scrollsBought += 1;
@@ -2098,7 +2207,10 @@ function canClickCardNormal(st, r, c, interactCost) {
   if (cell.type !== "card") return false;
   const p = st.players[st.currentPlayer];
 
-  if (interactCost > 0 && !p.shield && p.hp < interactCost * 2) return false;
+  if (interactCost > 0) {
+    const requiredHp = p.shield ? Math.max(0, (interactCost - 1) * 2) : interactCost * 2;
+    if (p.hp < requiredHp) return false;
+  }
 
   if (cell.card.state === "hidden") return st.turn.revealLeft > 0;
 
@@ -2126,7 +2238,7 @@ function renderDungeonGrid() {
   grid.innerHTML = "";
 
   const myTurn = canLocalAct(state.pending ? state.pending.playerIdx : state.currentPlayer);
-  const { interactCost } = computeReachability(state);
+  const { interactCost } = computeReachability(state, state.currentPlayer);
   const isDealing = clientFx.dealingGameId === state.gameId;
 
   const isScrollTargeting = state.pending && state.pending.type === "SCROLL_TARGET" && myTurn;
@@ -2228,6 +2340,39 @@ function renderDungeonGrid() {
         }
       }
 
+      // Render player location tokens (outside .card-rotator so tokens stay upright)
+      if (cell.type !== "void") {
+        const occupants = state.players.filter(pl => pl.pos && pl.pos.r === r && pl.pos.c === c);
+        if (occupants.length > 0) {
+          const stack = document.createElement("div");
+          stack.className = "token-layer";
+
+          for (const pl of occupants) {
+            const tok = document.createElement("div");
+            const isAct = state.currentPlayer === pl.idx && !state.gameOver;
+            tok.className = `player-token ${pl.idx === 0 ? "p1-token" : "p2-token"} ${isAct ? "active-token" : ""}`;
+            tok.textContent = state.players.length > 1 ? `P${pl.idx + 1}` : "♥";
+
+            if (isUnresolvedPit(cell) && pl.pitSide) {
+              tok.classList.add("on-pit-ledge");
+              const dr = pl.pitSide.r - r;
+              const dc = pl.pitSide.c - c;
+              if (dr === -1) tok.classList.add("ledge-top");
+              else if (dr === 1) tok.classList.add("ledge-bottom");
+              else if (dc === -1) tok.classList.add("ledge-left");
+              else if (dc === 1) tok.classList.add("ledge-right");
+              tok.title = `${pl.name} is on the far ledge of this Pit Trap — retreating back across costs -2 HP`;
+            } else {
+              tok.title = `${pl.name} (${suitSymbol(pl.suit)}) is here`;
+            }
+
+            stack.appendChild(tok);
+          }
+
+          div.appendChild(stack);
+        }
+      }
+
       grid.appendChild(div);
     }
   }
@@ -2274,13 +2419,17 @@ function renderModal() {
   // 1. Local Pit Trap Confirmation
   if (localPitConfirm) {
     const { r, c, pitCost } = localPitConfirm;
-    const hpLoss = pitCost * 2;
     const p = state.players[state.currentPlayer];
+    const hpLoss = p.shield ? Math.max(0, (pitCost - 1) * 2) : pitCost * 2;
     overlay.classList.remove("hidden");
     box.innerHTML = `
       <h2>Cross Unresolved Pit Trap?</h2>
       <p>Reaching this room requires crossing <strong>${pitCost} unresolved Pit Trap(s)</strong>.
-      ${p.shield ? "Your <strong>Magic Shield (K♠)</strong> will absorb the first pit hit." : `You will suffer <strong>-${hpLoss} HP</strong> (${p.hp - hpLoss}/5 HP remaining).`}</p>
+      ${p.shield
+        ? (pitCost === 1
+          ? "Your <strong>Magic Shield (K♠)</strong> will absorb the hit and shatter (0 HP lost)."
+          : `Your <strong>Magic Shield (K♠)</strong> absorbs the first pit, then you suffer <strong>-${hpLoss} HP</strong> (${p.hp - hpLoss}/5 HP remaining).`)
+        : `You will suffer <strong>-${hpLoss} HP</strong> (${p.hp - hpLoss}/5 HP remaining).`}</p>
       <div class="modal-actions">
         <button class="btn" id="m-pit-cancel">Cancel</button>
         <button class="btn danger" id="m-pit-go">Pay HP & Cross</button>

@@ -1394,6 +1394,66 @@ select, input[type="text"] {
   100% { opacity: 0; transform: translate(-50%, -46px) scale(0.95); }
 }
 
+/* ============================================================================
+   PLAYER LOCATION TOKENS & PIT LEDGE INDICATORS
+   ============================================================================ */
+.token-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: none;
+  z-index: 14;
+}
+
+.player-token {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Cinzel", serif;
+  font-size: 10px;
+  font-weight: 800;
+  color: #fff;
+  pointer-events: auto;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.85), inset 0 1px 2px rgba(255, 255, 255, 0.35);
+  transition: transform 0.25s ease;
+}
+
+.p1-token {
+  background: radial-gradient(circle at 35% 30%, #ef4444, #7f1d1d);
+  border: 2px solid #fca5a5;
+}
+
+.p2-token {
+  background: radial-gradient(circle at 35% 30%, #3b82f6, #1e3a8a);
+  border: 2px solid #93c5fd;
+}
+
+.player-token.active-token {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 2px rgba(244, 211, 126, 0.55), 0 0 14px rgba(244, 211, 126, 0.75);
+  animation: tokenPulse 1.8s ease-in-out infinite;
+}
+
+.player-token.on-pit-ledge {
+  position: absolute;
+  border-color: #fb923c;
+}
+.player-token.ledge-top { top: 2px; left: 50%; transform: translateX(-50%); }
+.player-token.ledge-bottom { bottom: 2px; left: 50%; transform: translateX(-50%); }
+.player-token.ledge-left { left: 2px; top: 50%; transform: translateY(-50%); }
+.player-token.ledge-right { right: 2px; top: 50%; transform: translateY(-50%); }
+
+@keyframes tokenPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.22); }
+}
+
 @media (max-width: 1120px) {
   .game-layout {
     flex-direction: column;
