@@ -23,7 +23,7 @@
       <div class="lobby-header">
         <span class="badge">OSR ROGUELIKE CARD CRAWLER</span>
         <h1>STANDARD DECK DUNGEON</h1>
-        <p class="subtitle">Official V1.0 Rules ? Living Dungeon 3P Mode ? Solo / 2P / 3P vs. DM</p>
+        <p class="subtitle">Official V1.0 Rules &bull; Living Dungeon 3P Mode &bull; Solo / 2P / 3P vs. DM</p>
       </div>
 
       <div class="lobby-section">
@@ -31,23 +31,23 @@
         <div class="mode-grid">
           <button class="mode-btn active" data-mode="solo">
             <strong>SOLO</strong>
-            <span>1P ? Hearts (?)</span>
+            <span>1P &bull; Hearts (&hearts;)</span>
           </button>
           <button class="mode-btn" data-mode="pve">
             <strong>CO-OP (2P)</strong>
-            <span>2P ? Doubled Goals</span>
+            <span>2P &bull; Doubled Goals</span>
           </button>
           <button class="mode-btn" data-mode="pvp">
             <strong>PVP (2P)</strong>
-            <span>2P ? Race & Sabotage</span>
+            <span>2P &bull; Race & Sabotage</span>
           </button>
           <button class="mode-btn dm-mode-btn" data-mode="dm_pve">
             <strong>2v1 CO-OP vs. DM</strong>
-            <span>3P ? Party vs. Living Dungeon</span>
+            <span>3P &bull; Party vs. Living Dungeon</span>
           </button>
           <button class="mode-btn dm-mode-btn" data-mode="dm_pvp">
             <strong>1v1v1 FFA vs. DM</strong>
-            <span>3P ? P1 vs. P2 vs. DM (TPK)</span>
+            <span>3P &bull; P1 vs. P2 vs. DM (TPK)</span>
           </button>
         </div>
       </div>
@@ -56,22 +56,22 @@
         <label>Multiplayer Connection</label>
         <div class="toggle-row">
           <button class="toggle-btn active" data-conn="local">Local Hotseat</button>
-          <button class="toggle-btn" data-conn="host">Online P2P ? Host</button>
-          <button class="toggle-btn" data-conn="join">Online P2P ? Join</button>
+          <button class="toggle-btn" data-conn="host">Online P2P &mdash; Host</button>
+          <button class="toggle-btn" data-conn="join">Online P2P &mdash; Join</button>
         </div>
 
         <div id="dm-goal-scale-row" class="sub-option hidden">
           <label for="dm-goal-scale-select">2v1 Party Goals Difficulty:</label>
           <select id="dm-goal-scale-select">
-            <option value="standard">Standard Goals (1? ? Balanced vs. Live DM)</option>
-            <option value="doubled">Doubled Goals (2? ? Hardcore OSR)</option>
+            <option value="standard">Standard Goals (1&times; &mdash; Balanced vs. Live DM)</option>
+            <option value="doubled">Doubled Goals (2&times; &mdash; Hardcore OSR)</option>
           </select>
         </div>
 
         <div id="pve-first-row" class="sub-option hidden">
           <label for="first-player-select">First Turn (Co-op):</label>
           <select id="first-player-select">
-            <option value="0">Player 1 (?) Goes First</option>
+            <option value="0">Player 1 (&hearts;) Goes First</option>
             <option value="random">Random (Fate Deck Draw)</option>
           </select>
         </div>
@@ -86,9 +86,9 @@
             <label for="join-role-select">Preferred Seat (3P):</label>
             <select id="join-role-select">
               <option value="auto">Auto-Assign Open Seat</option>
-              <option value="0">Player 1 (?)</option>
-              <option value="1">Player 2 (?)</option>
-              <option value="2">Dungeon Master (??)</option>
+              <option value="0">Player 1 (&hearts;)</option>
+              <option value="1">Player 2 (&diams;)</option>
+              <option value="2">Dungeon Master (&#127183;)</option>
             </select>
           </div>
           <div id="join-status" class="status-text"></div>
@@ -103,9 +103,9 @@
           <div id="host-role-wrap" class="role-row hidden">
             <label for="host-role-select">Host Seat (3P):</label>
             <select id="host-role-select">
-              <option value="0">Player 1 (?)</option>
-              <option value="1">Player 2 (?)</option>
-              <option value="2">Dungeon Master (??)</option>
+              <option value="0">Player 1 (&hearts;)</option>
+              <option value="1">Player 2 (&diams;)</option>
+              <option value="2">Dungeon Master (&#127183;)</option>
             </select>
           </div>
           <div id="host-roster" class="host-roster hidden"></div>
@@ -165,13 +165,13 @@
       <!-- CENTER COLUMN: DUNGEON BOARD -->
       <section class="board-container">
         <div class="turn-bar">
-          <div id="turn-indicator" class="turn-indicator">Turn 1 ? Player 1 (?)</div>
+          <div id="turn-indicator" class="turn-indicator">Turn 1 &mdash; Player 1 (&hearts;)</div>
           <div id="action-pills" class="action-pills">
             <span id="pill-reveal" class="pill active">Reveal: 1</span>
             <span id="pill-resolve" class="pill active">Resolve: 1</span>
           </div>
           <div id="turn-buttons" class="turn-buttons">
-            <button id="btn-merchant" class="btn small gold hidden">Buy Scroll (A?)</button>
+            <button id="btn-merchant" class="btn small gold hidden">Buy Scroll (A&clubs;)</button>
             <button id="btn-trade" class="btn small hidden">Give Item (Co-op)</button>
             <button id="btn-end-turn" class="btn small primary">End Turn</button>
           </div>
@@ -217,26 +217,26 @@
   <div id="ref-overlay" class="modal-overlay hidden">
     <div class="modal-box ref-modal">
       <div class="modal-header">
-        <h2>Quick Reference ? Standard Deck Dungeon (V1.0 + 3P DM)</h2>
+        <h2>Quick Reference &mdash; Standard Deck Dungeon (V1.0 + 3P DM)</h2>
         <button id="btn-close-ref" class="btn small">Close</button>
       </div>
       <div class="ref-grid">
-        <div class="ref-item"><strong>A? ? Dungeon Exit</strong><p>Auto-Resolves on reveal. Anchored in bedrock (cannot be moved by DM Shift).</p></div>
-        <div class="ref-item"><strong>A? ? Spell Scroll Merchant</strong><p>Auto-Resolves. Start of turn: spend 1 Gem + Resolve to buy & cast 1 Scroll.</p></div>
-        <div class="ref-item"><strong>2?/? ? Spike Trap</strong><p>Fate Check (2 cards added): Odd = Resolved safely. Even = -2 HP, then Resolved. Can be Re-Armed by DM.</p></div>
-        <div class="ref-item"><strong>3?/? ? Pit Trap</strong><p>Use Magic Rope to Resolve, or cross unresolved (-2 HP per pass). Cannot be Re-Armed by DM.</p></div>
-        <div class="ref-item"><strong>4?/? ? Dead End</strong><p>Permanently impassable. Cannot be shifted/dropped directly adjacent to Start Altar.</p></div>
-        <div class="ref-item"><strong>5?/? ? Treasure Chest</strong><p>Auto-Resolves. Resolve to open (1 Fate card): 6=Key, 7=Rope, 8=Retry, 9=-2 HP Trap, 10=+2 HP.</p></div>
-        <div class="ref-item"><strong>6?/? ? Locked Door</strong><p>Impassable until Resolved with a Rusty Key + Resolve. Cannot be Re-Armed by DM.</p></div>
-        <div class="ref-item"><strong>7?/? ? Fickle Fountain</strong><p>Auto-Resolves. Resolve to drink (1 Fate card): 7, 9 = +2 HP; 6, 8, 10 = -1 HP.</p></div>
-        <div class="ref-item"><strong>8?/? ? Secret Passage</strong><p>Auto-Resolves. Once both 8 cards are revealed, warp bidirectionally between them.</p></div>
-        <div class="ref-item"><strong>9?/? ? Gem</strong><p>Auto-Resolves. Take on reveal (or later for Resolve). Spend at Merchant or keep for Goal.</p></div>
-        <div class="ref-item"><strong>10?/? ? Slime</strong><p>Fate 1 card: 6, 8, 9, 10 = Defeated; 7 = -1 HP (remains).</p></div>
-        <div class="ref-item"><strong>J?/? ? Skeleton</strong><p>Fate 1 card: 7, 9 = Defeated; 6, 8, 10 = -1 HP (remains).</p></div>
-        <div class="ref-item"><strong>Q?/? ? Swamp Troll</strong><p>Fate 1 card: 6, 8, 10 = Defeated + Bonus Chest; 7, 9 = -2 HP.</p></div>
-        <div class="ref-item"><strong>K? ? Magic Shield</strong><p>Auto-Resolves. Absorbs one instance of HP damage of any value, then shatters.</p></div>
-        <div class="ref-item"><strong>K? ? Undead Dragon</strong><p>Fate 1 card: 7 = Defeated + Full 5 HP Blessing; any other card = -3 HP. Cannot Prowl.</p></div>
-        <div class="ref-item dm-ref"><strong>DM Turn (3P Living Dungeon)</strong><p>Acts after P1 & P2. Pick 1: <em>Shift</em> (2 hidden cards ?2 steps apart, no Exit, no Dead End by Altar), <em>Prowl</em> (swap revealed non-Dragon monster with adjacent unoccupied Resolved/Cleared tile), <em>Re-Arm Spike</em> (unoccupied, not twice in a row), or <em>Bide Time</em>.</p></div>
+        <div class="ref-item"><strong>A&spades; &mdash; Dungeon Exit</strong><p>Auto-Resolves on reveal. Anchored in bedrock (cannot be moved by DM Shift).</p></div>
+        <div class="ref-item"><strong>A&clubs; &mdash; Spell Scroll Merchant</strong><p>Auto-Resolves. Start of turn: spend 1 Gem + Resolve to buy & cast 1 Scroll.</p></div>
+        <div class="ref-item"><strong>2&clubs;/&spades; &mdash; Spike Trap</strong><p>Fate Check (2 cards added): Odd = Resolved safely. Even = -2 HP, then Resolved. Can be Re-Armed by DM.</p></div>
+        <div class="ref-item"><strong>3&clubs;/&spades; &mdash; Pit Trap</strong><p>Use Magic Rope to Resolve, or cross unresolved (-2 HP per pass). Cannot be Re-Armed by DM.</p></div>
+        <div class="ref-item"><strong>4&clubs;/&spades; &mdash; Dead End</strong><p>Permanently impassable. Cannot be shifted/dropped directly adjacent to Start Altar.</p></div>
+        <div class="ref-item"><strong>5&clubs;/&spades; &mdash; Treasure Chest</strong><p>Auto-Resolves. Resolve to open (1 Fate card): 6=Key, 7=Rope, 8=Retry, 9=-2 HP Trap, 10=+2 HP.</p></div>
+        <div class="ref-item"><strong>6&clubs;/&spades; &mdash; Locked Door</strong><p>Impassable until Resolved with a Rusty Key + Resolve. Cannot be Re-Armed by DM.</p></div>
+        <div class="ref-item"><strong>7&clubs;/&spades; &mdash; Fickle Fountain</strong><p>Auto-Resolves. Resolve to drink (1 Fate card): 7, 9 = +2 HP; 6, 8, 10 = -1 HP.</p></div>
+        <div class="ref-item"><strong>8&clubs;/&spades; &mdash; Secret Passage</strong><p>Auto-Resolves. Once both 8 cards are revealed, warp bidirectionally between them.</p></div>
+        <div class="ref-item"><strong>9&clubs;/&spades; &mdash; Gem</strong><p>Auto-Resolves. Take on reveal (or later for Resolve). Spend at Merchant or keep for Goal.</p></div>
+        <div class="ref-item"><strong>10&clubs;/&spades; &mdash; Slime</strong><p>Fate 1 card: 6, 8, 9, 10 = Defeated; 7 = -1 HP (remains).</p></div>
+        <div class="ref-item"><strong>J&clubs;/&spades; &mdash; Skeleton</strong><p>Fate 1 card: 7, 9 = Defeated; 6, 8, 10 = -1 HP (remains).</p></div>
+        <div class="ref-item"><strong>Q&clubs;/&spades; &mdash; Swamp Troll</strong><p>Fate 1 card: 6, 8, 10 = Defeated + Bonus Chest; 7, 9 = -2 HP.</p></div>
+        <div class="ref-item"><strong>K&spades; &mdash; Magic Shield</strong><p>Auto-Resolves. Absorbs one instance of HP damage of any value, then shatters.</p></div>
+        <div class="ref-item"><strong>K&clubs; &mdash; Undead Dragon</strong><p>Fate 1 card: 7 = Defeated + Full 5 HP Blessing; any other card = -3 HP. Cannot Prowl.</p></div>
+        <div class="ref-item dm-ref"><strong>DM Turn (3P Living Dungeon)</strong><p>Acts after P1 & P2. Pick 1: <em>Shift</em> (2 hidden cards &le;2 steps apart, no Exit, no Dead End by Altar), <em>Prowl</em> (swap revealed non-Dragon monster with adjacent unoccupied Resolved/Cleared tile), <em>Re-Arm Spike</em> (unoccupied, not twice in a row), or <em>Bide Time</em>.</p></div>
         <div class="ref-item dm-ref"><strong>DM Jokers (Start 1 Each, Cap 1)</strong><p><strong>Red Joker (Wicked Fate):</strong> Slam after any completed Fate Check to force a fresh redraw. <strong>Black Joker (Cataclysm):</strong> Swap any 2 cards on the board (no Dead End by Altar). Eliminating a player in 1v1v1 recharges 1 spent Joker.</p></div>
       </div>
     </div>

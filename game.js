@@ -1,12 +1,12 @@
 /* ============================================================================
-   STANDARD DECK DUNGEON (V1.0 + 3P LIVING DUNGEON) ? OSR EDITION
+   STANDARD DECK DUNGEON (V1.0 + 3P LIVING DUNGEON) - OSR EDITION
    - Custom OSR B&W Playing Card Art Loader (assets/cards/*.png)
    - Solo | Co-op 2P | PvP 2P | 2v1 Co-op vs. DM | 1v1v1 FFA vs. DM
    - Cryptographic Unbiased Shuffle (window.crypto.getRandomValues)
    - Strict Player Tokens + Pit Trap Ledge Tracking
    - Living Dungeon DM: Shift, Prowl, Re-Arm Spike, Red/Black Jokers, Blood Harvest
    - Procedural Web Audio API SFX & Dark Dungeon BGM
-   - Local Hotseat + Online P2P via PeerJS (1?2 Guests + Fog-of-War Sanitization)
+   - Local Hotseat + Online P2P via PeerJS (1-2 Guests + Fog-of-War Sanitization)
    ============================================================================ */
 
 const ROWS = 5;
@@ -102,7 +102,7 @@ window.sddArtFallback = function (imgEl, key) {
 };
 
 /* ============================================================================
-   3. WEB AUDIO API ? PROCEDURAL SFX & DARK DUNGEON BGM
+   3. WEB AUDIO API - PROCEDURAL SFX & DARK DUNGEON BGM
    ============================================================================ */
 const AudioEngine = (() => {
   let ctx = null;
@@ -502,7 +502,7 @@ function getCardMeta(suit, rank) {
 }
 
 function suitSymbol(suit) {
-  return suit === "C" ? "?" : suit === "S" ? "?" : suit === "H" ? "?" : suit === "D" ? "?" : "??";
+  return suit === "C" ? "\u2663" : suit === "S" ? "\u2660" : suit === "H" ? "\u2665" : suit === "D" ? "\u2666" : "\uD83C\uDCCF";
 }
 
 function isDmMode(modeOrState) {
@@ -525,9 +525,9 @@ function isDmTurn(st) {
 }
 
 function seatLabel(seat) {
-  if (seat === 0) return "Player 1 (?)";
-  if (seat === 1) return "Player 2 (?)";
-  return "Dungeon Master (??)";
+  if (seat === 0) return "Player 1 (\u2665)";
+  if (seat === 1) return "Player 2 (\u2666)";
+  return "Dungeon Master (\uD83C\uDCCF)";
 }
 
 /* ============================================================================
@@ -668,7 +668,7 @@ function createNewGame(config) {
     initLogs.push({
       text: config.mode === "dm_pve"
         ? "Living Dungeon (2v1): The Dungeon Master awakens with Red & Black Jokers!"
-        : "Living Dungeon (1v1v1 FFA): First hero to finish wins ? DM wins on Total Party Kill!",
+        : "Living Dungeon (1v1v1 FFA): First hero to finish wins \u2014 DM wins on Total Party Kill!",
       cls: "sys"
     });
   }
@@ -681,7 +681,7 @@ function createNewGame(config) {
     }
     firstAdv = f1 > f2 ? 0 : 1;
     initLogs.push({
-      text: `Initiative Fate Draw: P1 drew ${f1}?, P2 drew ${f2}? ? ${players[firstAdv].name} acts first!`,
+      text: `Initiative Fate Draw: P1 drew ${f1}\u2665, P2 drew ${f2}\u2666 \u2014 ${players[firstAdv].name} acts first!`,
       cls: "sys"
     });
   }
@@ -1054,11 +1054,11 @@ function evaluateGameEnd(st) {
     }
   } else if (st.mode === "pvp") {
     if (st.players[0].hp <= 0) {
-      st.gameOver = { result: "p2", reason: "Player 1 (?) was defeated! Player 2 (?) wins automatically." };
+      st.gameOver = { result: "p2", reason: "Player 1 (\u2665) was defeated! Player 2 (\u2666) wins automatically." };
       return;
     }
     if (st.players[1].hp <= 0) {
-      st.gameOver = { result: "p1", reason: "Player 2 (?) was defeated! Player 1 (?) wins automatically." };
+      st.gameOver = { result: "p1", reason: "Player 2 (\u2666) was defeated! Player 1 (\u2665) wins automatically." };
       return;
     }
   } else if (st.mode === "dm_pvp") {
@@ -1105,21 +1105,21 @@ function evaluateGameEnd(st) {
     }
   } else if (st.mode === "pvp") {
     if (st.goals.every(g => isGoalMet(st, g, 0))) {
-      st.gameOver = { result: "p1", reason: "Player 1 (?) completed all Game Goals first and claimed victory!" };
+      st.gameOver = { result: "p1", reason: "Player 1 (\u2665) completed all Game Goals first and claimed victory!" };
       return;
     }
     if (st.goals.every(g => isGoalMet(st, g, 1))) {
-      st.gameOver = { result: "p2", reason: "Player 2 (?) completed all Game Goals first and claimed victory!" };
+      st.gameOver = { result: "p2", reason: "Player 2 (\u2666) completed all Game Goals first and claimed victory!" };
       return;
     }
     const p1Imp = st.goals.find(g => isGoalImpossible(st, g, 0));
     const p2Imp = st.goals.find(g => isGoalImpossible(st, g, 1));
     if (p1Imp && !p2Imp) {
-      st.gameOver = { result: "p2", reason: `Sabotage! Player 1 can no longer complete "${p1Imp.label}". Player 2 (?) wins!` };
+      st.gameOver = { result: "p2", reason: `Sabotage! Player 1 can no longer complete "${p1Imp.label}". Player 2 (\u2666) wins!` };
       return;
     }
     if (p2Imp && !p1Imp) {
-      st.gameOver = { result: "p1", reason: `Sabotage! Player 2 can no longer complete "${p2Imp.label}". Player 1 (?) wins!` };
+      st.gameOver = { result: "p1", reason: `Sabotage! Player 2 can no longer complete "${p2Imp.label}". Player 1 (\u2665) wins!` };
       return;
     }
     if (p1Imp && p2Imp) {
@@ -1216,7 +1216,7 @@ function endTurnInternal(st) {
 
   if (st.currentPlayer === 2) {
     st.turn = { revealLeft: 0, resolveLeft: 0, dmActionsLeft: 1 };
-    addLog(st, `--- Turn ${st.turnNumber}: Dungeon Master (??) stirs the labyrinth ---`, "sys");
+    addLog(st, `--- Turn ${st.turnNumber}: Dungeon Master (\uD83C\uDCCF) stirs the labyrinth ---`, "sys");
   } else {
     st.turn = { revealLeft: 1, resolveLeft: 1, dmActionsLeft: 0 };
     const cur = st.players[st.currentPlayer];
@@ -1297,7 +1297,7 @@ function processAction(st, action) {
       const fc = st.pending.fateCheck;
       st.dm.redJoker = 0;
       recordEvent(st, "joker", fc.r, fc.c);
-      addLog(st, `RED JOKER ? WICKED FATE! The Dungeon Master forces ${st.players[fc.playerIdx].name} to reshuffle and redraw!`, "bad");
+      addLog(st, `RED JOKER \u2014 WICKED FATE! The Dungeon Master forces ${st.players[fc.playerIdx].name} to reshuffle and redraw!`, "bad");
       startFateCheck(st, fc.playerIdx, fc.sourceType, fc.r, fc.c, fc.retried, fc.checkId, fc.attempt + 1, true);
       break;
     }
@@ -1446,7 +1446,7 @@ function processAction(st, action) {
           st.board[r][c] = { type: "empty" };
           placePlayerAtTarget(st, pIdx, r, c, approach);
           recordEvent(st, "resolve", r, c);
-          addLog(st, `${p.name} equipped the Magic Shield (K?)!`, "good");
+          addLog(st, `${p.name} equipped the Magic Shield (K\u2660)!`, "good");
           return;
         }
         if (meta.isMonster) {
@@ -1498,7 +1498,7 @@ function processAction(st, action) {
         } else if (pp.kind === "shield") {
           actor.shield = true;
           recordEvent(st, "resolve", pp.r, pp.c);
-          addLog(st, `${actor.name} equipped the Magic Shield (K?)!`, "good");
+          addLog(st, `${actor.name} equipped the Magic Shield (K\u2660)!`, "good");
         } else {
           actor.trophies.push(pp.kind);
           recordEvent(st, "gem", pp.r, pp.c);
@@ -1646,7 +1646,7 @@ function revealCardAt(st, pIdx, r, c, viaForesight) {
   card.state = meta.autoResolve ? "resolved" : "revealed";
   addLog(
     st,
-    `${p.name} ${viaForesight ? "used Foresight to reveal" : "revealed"} ${card.rank}${suitSymbol(card.suit)} ? ${meta.name}.`
+    `${p.name} ${viaForesight ? "used Foresight to reveal" : "revealed"} ${card.rank}${suitSymbol(card.suit)} \u2014 ${meta.name}.`
   );
 
   if (meta.kind === "exit") {
@@ -1665,7 +1665,7 @@ function revealCardAt(st, pIdx, r, c, viaForesight) {
   } else if (meta.kind === "gem") {
     st.pending = { type: "PICKUP_PROMPT", playerIdx: pIdx, r, c, kind: "gem", label: "Gem (9)" };
   } else if (meta.kind === "shield") {
-    st.pending = { type: "PICKUP_PROMPT", playerIdx: pIdx, r, c, kind: "shield", label: "Magic Shield (K?)" };
+    st.pending = { type: "PICKUP_PROMPT", playerIdx: pIdx, r, c, kind: "shield", label: "Magic Shield (K\u2660)" };
   }
 }
 
@@ -1680,48 +1680,48 @@ function startFateCheck(st, pIdx, sourceType, r, c, retried = false, existingChe
   let title = "Fate Check";
 
   if (sourceType === "spike") {
-    title = "Spike Trap ? Fate Check (2 Cards)";
+    title = "Spike Trap \u2014 Fate Check (2 Cards)";
     isSuccess = sum % 2 === 1;
     outcomeText = isSuccess
-      ? `Total ${sum} (Odd) ? Trap Disarmed Safely!`
-      : `Total ${sum} (Even) ? Trap Triggered! Suffer -2 HP, then Resolved.`;
+      ? `Total ${sum} (Odd) \u2014 Trap Disarmed Safely!`
+      : `Total ${sum} (Even) \u2014 Trap Triggered! Suffer -2 HP, then Resolved.`;
   } else if (sourceType === "chest" || sourceType === "bonus_chest") {
-    title = sourceType === "bonus_chest" ? "Bonus Treasure Chest ? Fate Check" : "Treasure Chest ? Fate Check";
+    title = sourceType === "bonus_chest" ? "Bonus Treasure Chest \u2014 Fate Check" : "Treasure Chest \u2014 Fate Check";
     const v = drawn[0];
-    if (v === 6) { isSuccess = true; outcomeText = "Drew 6 ? Found a Rusty Key (J)!"; }
-    else if (v === 7) { isSuccess = true; outcomeText = "Drew 7 ? Found a Magic Rope (Q)!"; }
-    else if (v === 8) { isSuccess = true; outcomeText = "Drew 8 ? Found a Retry Potion (K)!"; }
-    else if (v === 9) { isSuccess = false; outcomeText = "Drew 9 ? EXPLOSION TRAP! Suffer -2 HP!"; }
-    else { isSuccess = true; outcomeText = "Drew 10 ? Health Scroll (+2 HP immediately)!"; }
+    if (v === 6) { isSuccess = true; outcomeText = "Drew 6 \u2014 Found a Rusty Key (J)!"; }
+    else if (v === 7) { isSuccess = true; outcomeText = "Drew 7 \u2014 Found a Magic Rope (Q)!"; }
+    else if (v === 8) { isSuccess = true; outcomeText = "Drew 8 \u2014 Found a Retry Potion (K)!"; }
+    else if (v === 9) { isSuccess = false; outcomeText = "Drew 9 \u2014 EXPLOSION TRAP! Suffer -2 HP!"; }
+    else { isSuccess = true; outcomeText = "Drew 10 \u2014 Health Scroll (+2 HP immediately)!"; }
   } else if (sourceType === "fountain") {
-    title = "Fickle Fountain ? Fate Check";
+    title = "Fickle Fountain \u2014 Fate Check";
     const v = drawn[0];
     isSuccess = v % 2 === 1;
-    outcomeText = isSuccess ? `Drew ${v} (Odd) ? Restorative Waters! Restore +2 HP.` : `Drew ${v} (Even) ? Poisoned Waters! Suffer -1 HP.`;
+    outcomeText = isSuccess ? `Drew ${v} (Odd) \u2014 Restorative Waters! Restore +2 HP.` : `Drew ${v} (Even) \u2014 Poisoned Waters! Suffer -1 HP.`;
   } else if (sourceType === "slime") {
-    title = "Combat vs. Slime ? Fate Check";
+    title = "Combat vs. Slime \u2014 Fate Check";
     const v = drawn[0];
     isSuccess = v !== 7;
-    outcomeText = isSuccess ? `Drew ${v} ? Victory! Slime defeated.` : `Drew 7 ? Acid Burn! Suffer -1 HP; Slime remains.`;
+    outcomeText = isSuccess ? `Drew ${v} \u2014 Victory! Slime defeated.` : `Drew 7 \u2014 Acid Burn! Suffer -1 HP; Slime remains.`;
   } else if (sourceType === "skeleton") {
-    title = "Combat vs. Skeleton ? Fate Check";
+    title = "Combat vs. Skeleton \u2014 Fate Check";
     const v = drawn[0];
     isSuccess = v % 2 === 1;
-    outcomeText = isSuccess ? `Drew ${v} (Odd) ? Victory! Skeleton shattered.` : `Drew ${v} (Even) ? Dagger Strike! Suffer -1 HP; Skeleton remains.`;
+    outcomeText = isSuccess ? `Drew ${v} (Odd) \u2014 Victory! Skeleton shattered.` : `Drew ${v} (Even) \u2014 Dagger Strike! Suffer -1 HP; Skeleton remains.`;
   } else if (sourceType === "troll") {
-    title = "Combat vs. Swamp Troll ? Fate Check";
+    title = "Combat vs. Swamp Troll \u2014 Fate Check";
     const v = drawn[0];
     isSuccess = v % 2 === 0;
     outcomeText = isSuccess
-      ? `Drew ${v} (Even) ? Victory! Swamp Troll slain + Bonus Treasure Chest!`
-      : `Drew ${v} (Odd) ? Crushing Mace! Suffer -2 HP; Swamp Troll remains.`;
+      ? `Drew ${v} (Even) \u2014 Victory! Swamp Troll slain + Bonus Treasure Chest!`
+      : `Drew ${v} (Odd) \u2014 Crushing Mace! Suffer -2 HP; Swamp Troll remains.`;
   } else if (sourceType === "dragon") {
-    title = "Boss Combat vs. Undead Dragon ? Fate Check";
+    title = "Boss Combat vs. Undead Dragon \u2014 Fate Check";
     const v = drawn[0];
     isSuccess = v === 7;
     outcomeText = isSuccess
-      ? `Drew 7 ? MIRACLE! Undead Dragon slain + Bonus Blessing (Full 5 HP)!`
-      : `Drew ${v} ? Acid Flame Breath! Suffer -3 HP; Dragon remains.`;
+      ? `Drew 7 \u2014 MIRACLE! Undead Dragon slain + Bonus Blessing (Full 5 HP)!`
+      : `Drew ${v} \u2014 Acid Flame Breath! Suffer -3 HP; Dragon remains.`;
   }
 
   const checkId = existingCheckId ?? (++st.fateSeq);
@@ -1772,10 +1772,10 @@ function resolveFateCheckOutcome(st, fc) {
     p.stats.fountainDrank += 1;
     if (fc.isSuccess) {
       p.stats.fountainHealed += 1;
-      addLog(st, `${p.name} drank from the Fickle Fountain (drew ${fc.drawn[0]}) ? Healed!`, "good");
+      addLog(st, `${p.name} drank from the Fickle Fountain (drew ${fc.drawn[0]}) \u2014 Healed!`, "good");
       healPlayer(st, fc.playerIdx, 2);
     } else {
-      addLog(st, `${p.name} drank from the Fickle Fountain (drew ${fc.drawn[0]}) ? Poisoned!`, "bad");
+      addLog(st, `${p.name} drank from the Fickle Fountain (drew ${fc.drawn[0]}) \u2014 Poisoned!`, "bad");
       applyDamage(st, fc.playerIdx, 1, "fountain");
     }
     return;
@@ -1825,7 +1825,7 @@ function resolveFateCheckOutcome(st, fc) {
         itemName: loot.name
       };
     } else {
-      addLog(st, `${p.name} drew duplicate ${loot.name} ? item vanished.`);
+      addLog(st, `${p.name} drew duplicate ${loot.name} \u2014 item vanished.`);
     }
     return;
   }
@@ -1951,7 +1951,7 @@ function handleScrollTargetClick(st, r, c) {
     card.state = "resolved";
     if (meta.kind === "slime") p.stats.resolveSlime += 1;
     recordEvent(st, "combat_win", r, c);
-    addLog(st, `${p.name} cast a Defeat Scroll ? ${meta.name} vanquished instantly!`, "good");
+    addLog(st, `${p.name} cast a Defeat Scroll \u2014 ${meta.name} vanquished instantly!`, "good");
     st.pending = {
       type: "PICKUP_PROMPT",
       playerIdx: sp.playerIdx,
@@ -1972,7 +1972,7 @@ function isValidShiftPair(st, r1, c1, r2, c2) {
   const b = st.board[r2][c2];
   if (a.type !== "card" || b.type !== "card") return false;
   if (a.card.state !== "hidden" || b.card.state !== "hidden") return false;
-  // Exit (A?) is anchored in bedrock
+  // Exit (AS) is anchored in bedrock
   if ((a.card.rank === "A" && a.card.suit === "S") || (b.card.rank === "A" && b.card.suit === "S")) return false;
   // Dead Ends (4) cannot be shifted directly adjacent to Start Altar (X)
   if (a.card.rank === "4" && isAdjacentToStart(r2, c2)) return false;
@@ -2138,7 +2138,7 @@ function handleDmTargetClick(st, r, c) {
     st.turn.dmActionsLeft = 0;
     st.pending = null;
     recordEvent(st, "dm_rumble", r, c, [first, { r, c }]);
-    addLog(st, `Stone grinds in the dark ? the Dungeon Master shifted two hidden chambers!`, "sys");
+    addLog(st, `Stone grinds in the dark \u2014 the Dungeon Master shifted two hidden chambers!`, "sys");
     return;
   }
 
@@ -2166,12 +2166,12 @@ function handleDmTargetClick(st, r, c) {
     st.turn.dmActionsLeft = 0;
     st.pending = null;
     recordEvent(st, "joker", r, c, [first, { r, c }]);
-    addLog(st, `BLACK JOKER ? CATACLYSM! The Dungeon Master tore open the dungeon and swapped two rooms!`, "bad");
+    addLog(st, `BLACK JOKER \u2014 CATACLYSM! The Dungeon Master tore open the dungeon and swapped two rooms!`, "bad");
   }
 }
 
 /* ============================================================================
-   11. ONLINE P2P (PEERJS ? 1 TO 2 GUESTS + FOG-OF-WAR SANITIZATION)
+   11. ONLINE P2P (PEERJS - 1 TO 2 GUESTS + FOG-OF-WAR SANITIZATION)
    ============================================================================ */
 function getRequiredSeats(mode) {
   if (mode === "solo") return [0];
@@ -2233,7 +2233,7 @@ function renderHostRoster() {
     statusEl.textContent = `All ${seats.length} seats filled! Click 'Enter The Dungeon'.`;
   } else {
     const rem = neededGuests - net.conns.length;
-    statusEl.textContent = `Room ${net.roomCode} ready ? waiting for ${rem} more player(s)...`;
+    statusEl.textContent = `Room ${net.roomCode} ready \u2014 waiting for ${rem} more player(s)...`;
   }
 }
 
@@ -2606,7 +2606,7 @@ function renderTopBar() {
     netBadge.classList.remove("hidden");
     netBadge.textContent =
       net.role === "local" ? "HOTSEAT" :
-      `${net.role.toUpperCase()} (${net.roomCode}) ? ${seatLabel(net.mySeat)}`;
+      `${net.role.toUpperCase()} (${net.roomCode}) \u2022 ${seatLabel(net.mySeat)}`;
   } else {
     netBadge.classList.add("hidden");
   }
@@ -2634,7 +2634,7 @@ function renderTopBar() {
       if (met) chip.classList.add("done");
       if (prog === -1) chip.classList.add("failed");
       const suffix = g.type === "never_lose_hp"
-        ? (prog === -1 ? " ?" : " ?")
+        ? (prog === -1 ? " \u2717" : " \u2713")
         : ` (${Math.min(prog, g.target)}/${g.target})`;
       chip.textContent = g.label + suffix;
     }
@@ -2666,8 +2666,8 @@ function renderTopBar() {
         : "Wandering Monster (Prowl): Select an adjacent unoccupied Resolved or Cleared tile.",
       rearm: "Re-Arm Spike Trap: Select any unoccupied Resolved Spike Trap (cannot repeat last turn's trap).",
       cataclysm: !picked
-        ? "BLACK JOKER ? Cataclysm: Select ANY FIRST Dungeon Card on the board."
-        : "BLACK JOKER ? Cataclysm: Select ANY SECOND Dungeon Card to swap (no Dead End touching Altar)."
+        ? "BLACK JOKER \u2014 Cataclysm: Select ANY FIRST Dungeon Card on the board."
+        : "BLACK JOKER \u2014 Cataclysm: Select ANY SECOND Dungeon Card to swap (no Dead End touching Altar)."
     };
     sbText.textContent = dmMap[state.pending.dmAction];
     sb.classList.remove("hidden");
@@ -2691,7 +2691,7 @@ function inspectCard(rank, suit, meta) {
       <div class="card-idx br" style="${idxColor}"><span class="rk">${rank}</span><span class="st">${sym}</span></div>
     </div>
     <div class="inspector-meta">
-      <h4>${rank}${sym} ? ${meta.name}</h4>
+      <h4>${rank}${sym} \u2014 ${meta.name}</h4>
       <p>${meta.desc}</p>
     </div>
   `;
@@ -2711,10 +2711,10 @@ function renderPlayerPanel(idx, elId) {
   let hpHtml = "";
   if (p.shield) {
     hpHtml += `
-      <div class="hp-card-wrap shield-slot" title="Magic Shield (K?): Absorbs 1 instance of HP damage">
+      <div class="hp-card-wrap shield-slot" title="Magic Shield (K\u2660): Absorbs 1 instance of HP damage">
         <div class="hp-card-face">
           <img src="${getArtUrl("magic_shield")}" alt="Shield" onerror="sddArtFallback(this,'magic_shield')" />
-          <span class="shield-tag">K?</span>
+          <span class="shield-tag">K\u2660</span>
         </div>
       </div>
     `;
@@ -2765,14 +2765,14 @@ function renderPlayerPanel(idx, elId) {
       const prog = getGoalProgressForPlayer(state, g, idx);
       const met = isGoalMet(state, g, idx);
       const badge = g.type === "never_lose_hp"
-        ? (prog === -1 ? "? Failed" : "? Intact")
+        ? (prog === -1 ? "\u2717 Failed" : "\u2713 Intact")
         : `${Math.min(prog, g.target)}/${g.target}`;
       pvpGoalsHtml += `<div class="goal-chip ${met ? "done" : prog === -1 ? "failed" : ""}">${g.label} (${badge})</div>`;
     }
     pvpGoalsHtml += `</div></div>`;
   }
 
-  const trophyNames = { slime: "Slime (10)", skeleton: "Skeleton (J)", troll: "Swamp Troll (Q)", dragon: "Undead Dragon (K?)" };
+  const trophyNames = { slime: "Slime (10)", skeleton: "Skeleton (J)", troll: "Swamp Troll (Q)", dragon: "Undead Dragon (K\u2663)" };
   const trophiesHtml = p.trophies.length
     ? p.trophies.map(t => `<span class="trophy-tag">${trophyNames[t]}</span>`).join("")
     : `<span style="color:var(--muted);font-style:italic;font-size:13px;">None claimed</span>`;
@@ -2801,7 +2801,7 @@ function renderPlayerPanel(idx, elId) {
     </div>
     <div class="stat-row">
       <span>Fate Deck</span>
-      <strong>6?10 ${sym}</strong>
+      <strong>6\u201310 ${sym}</strong>
     </div>
     <div>
       <div class="section-label">Slain Trophies</div>
@@ -2848,19 +2848,19 @@ function renderDmPanel() {
 
   el.innerHTML = `
     <div class="player-header">
-      <h3 class="suit-dm">Dungeon Master (??)</h3>
+      <h3 class="suit-dm">Dungeon Master (\uD83C\uDCCF)</h3>
       ${active ? `<span class="badge">DM TURN</span>` : ""}
     </div>
     <div>
       <div class="section-label">Boss Jokers (Cap 1 Each)</div>
       <div class="joker-grid">
         <div class="joker-card joker-red ${dm.redJoker > 0 ? "" : "spent"}" title="Reaction: Slam after any completed Fate Check to force a fresh redraw.">
-          <span class="jk-icon">??</span>
+          <span class="jk-icon">\uD83C\uDCCF</span>
           <strong>Red Joker</strong>
           <small>Wicked Fate<br>(${dm.redJoker}/1)</small>
         </div>
         <div class="joker-card joker-black ${dm.blackJoker > 0 ? "" : "spent"}" title="Action: Swap any 2 cards on the board (no Dead End touching Altar).">
-          <span class="jk-icon">??</span>
+          <span class="jk-icon">\uD83C\uDCCF</span>
           <strong>Black Joker</strong>
           <small>Cataclysm<br>(${dm.blackJoker}/1)</small>
         </div>
@@ -2891,10 +2891,10 @@ function renderTurnBar() {
   if (state.gameOver) {
     turnInd.textContent = "Expedition Concluded";
   } else if (dmTurn) {
-    turnInd.textContent = `Turn ${state.turnNumber} ? Dungeon Master (??)${net.role !== "local" ? (myTurn ? " [Your Turn]" : " [Waiting...]") : ""}`;
+    turnInd.textContent = `Turn ${state.turnNumber} \u2014 Dungeon Master (\uD83C\uDCCF)${net.role !== "local" ? (myTurn ? " [Your Turn]" : " [Waiting...]") : ""}`;
   } else {
     const p = state.players[state.currentPlayer];
-    turnInd.textContent = `Turn ${state.turnNumber} ? ${p.name} (${suitSymbol(p.suit)})${net.role !== "local" ? (myTurn ? " [Your Turn]" : " [Waiting...]") : ""}`;
+    turnInd.textContent = `Turn ${state.turnNumber} \u2014 ${p.name} (${suitSymbol(p.suit)})${net.role !== "local" ? (myTurn ? " [Your Turn]" : " [Waiting...]") : ""}`;
   }
 
   const pillsEl = document.getElementById("action-pills");
@@ -3018,7 +3018,7 @@ function renderDungeonGrid() {
         div.classList.add("void");
       } else if (cell.type === "start") {
         div.classList.add("start");
-        div.innerHTML = `<span class="altar-rune">?</span><span>ALTAR<br>(START)</span>`;
+        div.innerHTML = `<span class="altar-rune">\u2726</span><span>ALTAR<br>(START)</span>`;
       } else if (cell.type === "empty") {
         div.classList.add("empty");
         div.textContent = "CLEARED";
@@ -3055,7 +3055,7 @@ function renderDungeonGrid() {
 
         const frontHtml = isHidden ? "" : `
           <div class="card-idx tl"><span class="rk">${card.rank}</span><span class="st">${sym}</span></div>
-          ${card.state === "resolved" ? `<span class="resolved-seal" title="Resolved">?</span>` : ""}
+          ${card.state === "resolved" ? `<span class="resolved-seal" title="Resolved">\u2713</span>` : ""}
           <div class="card-art-frame">
             <img class="card-art-img" src="${getArtUrl(meta.artKey)}" alt="${meta.name}" onerror="sddArtFallback(this,'${meta.artKey}')" />
           </div>
@@ -3131,7 +3131,7 @@ function renderDungeonGrid() {
             const tok = document.createElement("div");
             const isAct = state.currentPlayer === pl.idx && !state.gameOver;
             tok.className = `player-token ${pl.idx === 0 ? "p1-token" : "p2-token"} ${isAct ? "active-token" : ""}`;
-            tok.textContent = state.players.length > 1 ? `P${pl.idx + 1}` : "?";
+            tok.textContent = state.players.length > 1 ? `P${pl.idx + 1}` : "\u2665";
 
             if (isUnresolvedPit(cell) && pl.pitSide) {
               tok.classList.add("on-pit-ledge");
@@ -3141,7 +3141,7 @@ function renderDungeonGrid() {
               else if (dr === 1) tok.classList.add("ledge-bottom");
               else if (dc === -1) tok.classList.add("ledge-left");
               else if (dc === 1) tok.classList.add("ledge-right");
-              tok.title = `${pl.name} is on the far ledge of this Pit Trap ? retreating back across costs -2 HP`;
+              tok.title = `${pl.name} is on the far ledge of this Pit Trap \u2014 retreating back across costs -2 HP`;
             } else {
               tok.title = `${pl.name} (${suitSymbol(pl.suit)}) is here`;
             }
@@ -3206,8 +3206,8 @@ function renderModal() {
       <p>Reaching this room requires crossing <strong>${pitCost} unresolved Pit Trap(s)</strong>.
       ${p.shield
         ? (pitCost === 1
-          ? "Your <strong>Magic Shield (K?)</strong> will absorb the hit and shatter (0 HP lost)."
-          : `Your <strong>Magic Shield (K?)</strong> absorbs the first pit, then you suffer <strong>-${hpLoss} HP</strong> (${p.hp - hpLoss}/5 HP remaining).`)
+          ? "Your <strong>Magic Shield (K\u2660)</strong> will absorb the hit and shatter (0 HP lost)."
+          : `Your <strong>Magic Shield (K\u2660)</strong> absorbs the first pit, then you suffer <strong>-${hpLoss} HP</strong> (${p.hp - hpLoss}/5 HP remaining).`)
         : `You will suffer <strong>-${hpLoss} HP</strong> (${p.hp - hpLoss}/5 HP remaining).`}</p>
       <div class="modal-actions">
         <button class="btn" id="m-pit-cancel">Cancel</button>
@@ -3229,8 +3229,8 @@ function renderModal() {
     const isGood = state.gameOver.result !== "lose" && state.gameOver.result !== "dm";
     const title =
       state.gameOver.result === "win" ? "VICTORY!" :
-      state.gameOver.result === "p1" ? "PLAYER 1 (?) WINS!" :
-      state.gameOver.result === "p2" ? "PLAYER 2 (?) WINS!" :
+      state.gameOver.result === "p1" ? "PLAYER 1 (\u2665) WINS!" :
+      state.gameOver.result === "p2" ? "PLAYER 2 (\u2666) WINS!" :
       state.gameOver.result === "dm" ? "DUNGEON MASTER WINS!" :
       "EXPEDITION FAILED";
     box.innerHTML = `
@@ -3276,7 +3276,7 @@ function renderModal() {
     const fc = pend.fateCheck;
     const roller = state.players[fc.playerIdx];
     box.innerHTML = `
-      <h2>?? DM Reaction ? Wicked Fate (Red Joker)</h2>
+      <h2>\uD83C\uDCCF DM Reaction \u2014 Wicked Fate (Red Joker)</h2>
       <p><strong>${roller.name} (${suitSymbol(roller.suit)})</strong> finished <em>${fc.title}</em>:</p>
       <div class="fate-stage">
         <div class="fate-drawn-row">${fc.drawn.map(v => `<div class="fate-card-3d revealed">${buildFateCardFaceHtml(v, roller.suit)}</div>`).join("")}</div>
@@ -3285,7 +3285,7 @@ function renderModal() {
       <div class="modal-actions">
         ${!canAct ? `<p style="margin:0;">Waiting for the Dungeon Master (Red Joker ready)...</p>` : `
           <button class="btn" id="m-rj-pass">Let Fate Stand</button>
-          <button class="btn joker-btn" id="m-rj-use">Slam Red Joker ? Force Redraw!</button>
+          <button class="btn joker-btn" id="m-rj-use">Slam Red Joker \u2014 Force Redraw!</button>
         `}
       </div>
     `;
@@ -3303,16 +3303,16 @@ function renderModal() {
     clearFateTimers();
     const dm = state.dm;
     box.innerHTML = `
-      <h2>?? Blood Harvest ? Recharge 1 Joker</h2>
+      <h2>\uD83C\uDCCF Blood Harvest \u2014 Recharge 1 Joker</h2>
       <p><strong>${pend.victimName}</strong> has been eliminated! Choose 1 spent Joker to replenish (max cap 1 each):</p>
       ${!canAct ? `<p>Waiting for the Dungeon Master to claim Blood Harvest...</p>` : `
         <div class="shop-list">
           <button class="shop-btn" id="m-bh-red" ${dm.redJoker >= 1 ? "disabled" : ""}>
-            <strong>Red Joker ? Wicked Fate (${dm.redJoker}/1)</strong>
+            <strong>Red Joker \u2014 Wicked Fate (${dm.redJoker}/1)</strong>
             <small>${dm.redJoker >= 1 ? "Already at max cap (1/1)" : "Recharge to force a Fate Check redraw."}</small>
           </button>
           <button class="shop-btn" id="m-bh-black" ${dm.blackJoker >= 1 ? "disabled" : ""}>
-            <strong>Black Joker ? Cataclysm (${dm.blackJoker}/1)</strong>
+            <strong>Black Joker \u2014 Cataclysm (${dm.blackJoker}/1)</strong>
             <small>${dm.blackJoker >= 1 ? "Already at max cap (1/1)" : "Recharge to swap any 2 rooms on the board."}</small>
           </button>
         </div>
@@ -3340,7 +3340,7 @@ function renderModal() {
 
       box.innerHTML = `
         <h2>${pend.title}${pend.dmReacted ? " (Wicked Fate Redraw!)" : ""}</h2>
-        <p style="margin-bottom:4px;font-size:14px;color:var(--muted);">${actor.name} (${suitSymbol(actor.suit)}) ? Shuffling 5-card Fate Deck...</p>
+        <p style="margin-bottom:4px;font-size:14px;color:var(--muted);">${actor.name} (${suitSymbol(actor.suit)}) \u2014 Shuffling 5-card Fate Deck...</p>
         <div id="fate-stage" class="fate-stage">
           <div class="fate-shuffle-deck">
             <div class="shuffle-dummy"></div>
@@ -3348,7 +3348,7 @@ function renderModal() {
             <div class="shuffle-dummy"></div>
             <div class="shuffle-dummy"></div>
           </div>
-          <div class="shuffle-caption">Shuffling Fate Deck (6?10)</div>
+          <div class="shuffle-caption">Shuffling Fate Deck (6\u201310)</div>
         </div>
         <div id="fate-outcome" class="outcome-box ${pend.isSuccess ? "good" : "bad"}">${pend.outcomeText}</div>
         <div id="fate-actions" class="modal-actions" style="visibility:hidden;">
@@ -3585,7 +3585,7 @@ function initLobbyUI() {
   for (const [code, goals] of Object.entries(GOAL_PRESETS)) {
     const opt = document.createElement("option");
     opt.value = code;
-    opt.textContent = `[${code}] ${goals.map(g => g.label).join(" ? ")}`;
+    opt.textContent = `[${code}] ${goals.map(g => g.label).join(" \u2022 ")}`;
     select.appendChild(opt);
   }
   select.onchange = () => { lobbyConfig.goalPreset = select.value; };
