@@ -2257,33 +2257,99 @@ function reassignHostSeat(newSeat) {
   renderHostRoster();
 }
 
+const ICE_CONFIG = {
+  iceServers: [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" },
+    { urls: "stun:stun2.l.google.com:19302" },
+    { urls: "stun:stun.cloudflare.com:3478" }
+  ],
+  iceCandidatePoolSize: 4
+};
+
+// Optional: paste your free Metered Open Relay credentials URL here for 4G/strict-NAT relay:
+// e.g. "https://yourapp.metered.live/api/v1/turn/credentials?apiKey=YOUR_KEY"
+const TURN_CREDENTIALS_URL = "";
+let cachedIceConfig = null;
+
+async function getIceConfig() {
+  if (cachedIceConfig) return cachedIceConfig;
+  if (TURN_CREDENTIALS_URL) {
+    try {
+      const res = await fetch(TURN_CREDENTIALS_URL);
+      if (res.ok) {
+        const turnServers = await res.json();
+        if (Array.isArray(turnServers) && turnServers.length > 0) {
+          cachedIceConfig = {
+            iceServers: [...ICE_CONFIG.iceServers, ...turnServers],
+            iceCandidatePoolSize: 4
+          };
+          return cachedIceConfig;
+        }
+      }
+    } catch (err) {
+      console.warn("[SDD P2P] TURN fetch failed, falling back to STUN:", err);
+    }
+  }
+  cachedIceConfig = ICE_CONFIG;
+  return cachedIceConfig;
+}
+
+function safeSend(conn, payload) {
+  if (!conn) return;
+  if (conn.open) {
+    try { conn.send(payload); } catch (e) { console.warn("[SDD P2P] send error:", e); }
+    return;
+  }
+  conn.once("open", () => {
+    try { conn.send(payload); } catch (e) { console.warn("[SDD P2P] queued send error:", e); }
+  });
+}
+
 function cleanupPeer() {
+  if (net.helloTimer) { clearInterval(net.helloTimer); net.helloTimer = null; }
+  if (net.connectTimer) { clearTimeout(net.connectTimer); net.connectTimer = null; }
   if (net.conn) { try { net.conn.close(); } catch {} }
   for (const entry of net.conns) {
     try { entry.conn.close(); } catch {}
   }
   if (net.peer) { try { net.peer.destroy(); } catch {} }
-  net = { role: "local", mySeat: 0, peer: null, conn: null, conns: [], roomCode: null, connected: false };
+  net = {
+    role: "local",
+    mySeat: 0,
+    peer: null,
+    conn: null,
+    conns: [],
+    roomCode: null,
+    connected: false,
+    welcomed: false,
+    helloTimer: null,
+    connectTimer: null
+  };
 }
 
-function initHostRoom() {
+async function initHostRoom() {
   cleanupPeer();
+  if (typeof Peer === "undefined") {
+    document.getElementById("host-status").textContent = "PeerJS library failed to load. Check internet/adblocker.";
+    return;
+  }
+
   const code = "SDD-" + (1000 + cryptoRandInt(9000));
   net.role = "host";
   net.mySeat = isDmMode(lobbyConfig.mode) ? Number(lobbyConfig.hostSeat) : 0;
   net.roomCode = code;
 
   document.getElementById("host-room-code").textContent = code;
-  document.getElementById("host-status").textContent = "Initializing P2P room...";
+  document.getElementById("host-status").textContent = "[1/2] Connecting to PeerJS signaling server...";
   renderHostRoster();
 
+  const iceCfg = await getIceConfig();
+  if (net.role !== "host" || net.roomCode !== code) return;
+
   const peer = new Peer(code, {
-    config: {
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" }
-      ]
-    }
+    pingInterval: 5000,
+    config: iceCfg
   });
   net.peer = peer;
 
@@ -2291,42 +2357,62 @@ function initHostRoom() {
     renderHostRoster();
   });
 
+  peer.on("disconnected", () => {
+    if (!peer.destroyed) {
+      document.getElementById("host-status").textContent = "Signaling hiccup - reconnecting room...";
+      setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 1000);
+    }
+  });
+
   peer.on("connection", (conn) => {
-    conn.on("data", (msg) => {
-      if (!msg) return;
-
-      if (msg.type === "HELLO") {
-        const seats = getRequiredSeats(lobbyConfig.mode);
-        const taken = getTakenSeatsOnHost();
-        const openSeats = seats.filter(s => !taken.has(s));
-
-        if (openSeats.length === 0) {
-          conn.send({ type: "ROOM_FULL" });
-          setTimeout(() => { try { conn.close(); } catch {} }, 250);
-          return;
-        }
-
-        const pref = msg.preferredSeat === "auto" ? null : Number(msg.preferredSeat);
-        const assignedSeat = pref !== null && openSeats.includes(pref) ? pref : openSeats[0];
-
-        const entry = { conn, seat: assignedSeat };
-        net.conns.push(entry);
-        net.connected = net.conns.length > 0;
-        conn.send({ type: "WELCOME", seat: assignedSeat, mode: lobbyConfig.mode });
-        renderHostRoster();
-
-        if (state) {
-          conn.send({ type: "STATE", state: sanitizeStateForSeat(state, assignedSeat) });
-        }
+    const registerOrReply = (preferredSeat) => {
+      let existing = net.conns.find(e => e.conn === conn);
+      if (existing) {
+        safeSend(conn, { type: "WELCOME", seat: existing.seat, mode: lobbyConfig.mode });
+        if (state) safeSend(conn, { type: "STATE", state: sanitizeStateForSeat(state, existing.seat) });
         return;
       }
 
+      const seats = getRequiredSeats(lobbyConfig.mode);
+      const taken = getTakenSeatsOnHost();
+      const openSeats = seats.filter(s => !taken.has(s));
+
+      if (openSeats.length === 0) {
+        safeSend(conn, { type: "ROOM_FULL" });
+        setTimeout(() => { try { conn.close(); } catch {} }, 350);
+        return;
+      }
+
+      const pref = preferredSeat === "auto" || preferredSeat === undefined ? null : Number(preferredSeat);
+      const assignedSeat = pref !== null && openSeats.includes(pref) ? pref : openSeats[0];
+
+      const entry = { conn, seat: assignedSeat };
+      net.conns.push(entry);
+      net.connected = net.conns.length > 0;
+      safeSend(conn, { type: "WELCOME", seat: assignedSeat, mode: lobbyConfig.mode });
+      renderHostRoster();
+
+      if (state) {
+        safeSend(conn, { type: "STATE", state: sanitizeStateForSeat(state, assignedSeat) });
+      }
+    };
+
+    conn.on("data", (msg) => {
+      if (!msg) return;
+      if (msg.type === "HELLO") {
+        registerOrReply(msg.preferredSeat);
+        return;
+      }
       if (msg.type === "ACTION" && state) {
         const entry = net.conns.find(e => e.conn === conn);
         if (!entry) return;
         msg.action.actorIdx = entry.seat;
         dispatchAction(msg.action);
       }
+    });
+
+    conn.on("error", (err) => {
+      console.warn("[SDD Host] conn error:", err);
     });
 
     conn.on("close", () => {
@@ -2344,51 +2430,96 @@ function initHostRoom() {
   });
 
   peer.on("error", (err) => {
-    document.getElementById("host-status").textContent = `Connection error: ${err.type}`;
+    document.getElementById("host-status").textContent = `Host error (${err.type}). Try toggling Host again.`;
   });
 }
 
-function joinHostRoom(rawCode) {
+async function joinHostRoom(rawCode) {
   const code = rawCode.trim().toUpperCase();
   if (!code) return;
   cleanupPeer();
+
+  const statusEl = document.getElementById("join-status");
+  if (typeof Peer === "undefined") {
+    statusEl.textContent = "PeerJS library failed to load. Check internet/adblocker.";
+    return;
+  }
+
   net.role = "guest";
   net.roomCode = code;
-  const statusEl = document.getElementById("join-status");
-  statusEl.textContent = `Connecting to ${code}...`;
+  statusEl.textContent = `[1/3] Connecting to PeerJS signaling server...`;
+
+  const iceCfg = await getIceConfig();
+  if (net.role !== "guest" || net.roomCode !== code) return;
 
   const peer = new Peer(undefined, {
-    config: {
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" }
-      ]
-    }
+    pingInterval: 5000,
+    config: iceCfg
   });
   net.peer = peer;
 
+  net.connectTimer = setTimeout(() => {
+    if (!net.welcomed && net.role === "guest") {
+      statusEl.textContent = `Timed out joining ${code}. Check Host tab is open, disable VPN, or add TURN for mobile 4G.`;
+    }
+  }, 15000);
+
   peer.on("open", () => {
-    const conn = peer.connect(code, { reliable: true });
+    statusEl.textContent = `[2/3] Opening WebRTC channel to ${code}...`;
+    const conn = peer.connect(code, { reliable: true, serialization: "json" });
     net.conn = conn;
+
+    const sendHello = () => {
+      if (net.welcomed || !conn.open) return;
+      conn.send({ type: "HELLO", preferredSeat: lobbyConfig.joinPreferredSeat });
+    };
 
     conn.on("open", () => {
       net.connected = true;
-      conn.send({ type: "HELLO", preferredSeat: lobbyConfig.joinPreferredSeat });
+      statusEl.textContent = `[3/3] WebRTC open - requesting seat from Host...`;
+      sendHello();
+      if (net.helloTimer) clearInterval(net.helloTimer);
+      net.helloTimer = setInterval(() => {
+        if (net.welcomed || !conn.open) {
+          clearInterval(net.helloTimer);
+          net.helloTimer = null;
+          return;
+        }
+        sendHello();
+      }, 1200);
+    });
+
+    conn.on("iceStateChanged", (iceState) => {
+      if (iceState === "failed" || iceState === "disconnected") {
+        statusEl.textContent = `WebRTC ICE ${iceState} (NAT/VPN/4G firewall blocked direct P2P).`;
+      }
+    });
+
+    conn.on("error", (err) => {
+      statusEl.textContent = `Channel error (${err.type || err}).`;
     });
 
     conn.on("data", (msg) => {
       if (!msg) return;
       if (msg.type === "ROOM_FULL") {
+        if (net.helloTimer) { clearInterval(net.helloTimer); net.helloTimer = null; }
+        if (net.connectTimer) { clearTimeout(net.connectTimer); net.connectTimer = null; }
         statusEl.textContent = "Room is full! All seats are already taken.";
         net.connected = false;
         return;
       }
       if (msg.type === "WELCOME" || msg.type === "SEAT_ASSIGNED") {
+        net.welcomed = true;
+        if (net.helloTimer) { clearInterval(net.helloTimer); net.helloTimer = null; }
+        if (net.connectTimer) { clearTimeout(net.connectTimer); net.connectTimer = null; }
         net.mySeat = msg.seat;
         statusEl.textContent = `Connected as ${seatLabel(msg.seat)}! Waiting for Host to start...`;
         return;
       }
       if (msg.type === "STATE") {
+        net.welcomed = true;
+        if (net.helloTimer) { clearInterval(net.helloTimer); net.helloTimer = null; }
+        if (net.connectTimer) { clearTimeout(net.connectTimer); net.connectTimer = null; }
         state = msg.state;
         showScreen("game-screen");
         syncAndRender();
@@ -2397,12 +2528,19 @@ function joinHostRoom(rawCode) {
 
     conn.on("close", () => {
       net.connected = false;
+      net.welcomed = false;
+      if (net.helloTimer) { clearInterval(net.helloTimer); net.helloTimer = null; }
       statusEl.textContent = "Disconnected from Host.";
     });
   });
 
   peer.on("error", (err) => {
-    statusEl.textContent = `Failed to connect (${err.type}). Check the room code.`;
+    if (net.connectTimer) { clearTimeout(net.connectTimer); net.connectTimer = null; }
+    if (err.type === "peer-unavailable") {
+      statusEl.textContent = `Room ${code} not found. Verify the Host tab is open and code matches.`;
+    } else {
+      statusEl.textContent = `Failed to connect (${err.type}). Check the room code or network.`;
+    }
   });
 }
 
